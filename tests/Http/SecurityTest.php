@@ -136,6 +136,38 @@ it('S2: strips event handlers, styles and scripts from a forged mention span', f
         ->toContain('@Eve');
 });
 
+it('S2: strips styles, iframes and javascript urls from report bodies', function () {
+    $body = $this->postJson('/redline/api/report', makeReportData([
+        'body' => '<p style="color:red">styled</p><iframe src="https://evil.example"></iframe>'
+            .'<p><a href="javascript:alert(1)">click</a></p>',
+    ]), authHeaders('reporter'))->assertStatus(201)->json();
+
+    expect($body['body'])
+        ->not->toContain('style=')
+        ->not->toContain('<iframe')
+        ->not->toContain('javascript:')
+        ->toContain('styled')
+        ->toContain('click');
+});
+
+it('S2: strips forged attributes from a highlight blockquote', function () {
+    $forged = '<blockquote data-redline-highlight data-occurrence="2" class="fake" '
+        .'onclick="alert(1)" style="color:red" data-selector="evil">quoted</blockquote>';
+
+    $body = $this->postJson('/redline/api/report', makeReportData(['body' => $forged]), authHeaders('reporter'))
+        ->assertStatus(201)->json();
+
+    expect($body['body'])
+        ->toContain('<blockquote')
+        ->toContain('data-redline-highlight')
+        ->toContain('data-occurrence="2"')
+        ->toContain('quoted')
+        ->not->toContain('class=')
+        ->not->toContain('onclick')
+        ->not->toContain('style=')
+        ->not->toContain('data-selector');
+});
+
 // ---------------------------------------------------------------------------
 // S4 - auth endpoints are rate-limited
 // ---------------------------------------------------------------------------

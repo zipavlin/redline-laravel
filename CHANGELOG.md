@@ -37,7 +37,6 @@
   non-interactive `--user=` / `--name=` paths keep a one-line docs pointer, and
   the MCP docs chapter now covers Apache 2.4, legacy Apache and nginx, plus a
   starter prompt for agents.
-
 - **Quieter, smarter composer auto-update** - the automatic `redline:update`
   that keeps your install current now runs once per composer command instead
   of once per updated package, and only actually fires when the installed
@@ -46,6 +45,18 @@
   Existing installs are migrated automatically on the next
   `redline:install` / `redline:update`; the old per-package hook keeps
   working until then.
+- **Richer report and comment text** - underlines, inline code, code blocks and
+  quotes now survive saving in report and comment bodies. Before, they were
+  stripped on save and the formatting quietly disappeared. Bodies saved before
+  this release are untouched, and unsafe markup is still removed.
+
+## Fixed
+
+- **Dev server URL with its own port** - `REDLINE_VITE_URL` that already ends in
+  a port, such as a second dev server on `:5174`, is now used as given instead of
+  having `:5173` appended, which built an unusable `host:port:port` address and
+  left the widget unable to load. Values without a port still get `:5173`.
+  Development only, so there is nothing to change on a normal install.
 
 # v0.3.1 (2026-11-02)
 

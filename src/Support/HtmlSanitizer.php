@@ -37,7 +37,7 @@ final class HtmlSanitizer
         $config->set('Cache.DefinitionImpl', null);
         // `span` carries the TipTap mention node; only its mention attributes
         // are allowed, so a forged span cannot smuggle on*/style/script.
-        $config->set('HTML.Allowed', 'p,br,strong,em,s,a[href|title],ul,ol,li,span[data-type|data-id|data-label|data-mention-suggestion-char|class]');
+        $config->set('HTML.Allowed', 'p,br,strong,em,s,u,code,pre,blockquote[data-redline-highlight|data-occurrence],a[href|title],ul,ol,li,span[data-type|data-id|data-label|data-mention-suggestion-char|class]');
         $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
         // Force links to open safely (target=_blank + rel=noopener noreferrer).
         $config->set('HTML.TargetBlank', true);
@@ -51,6 +51,11 @@ final class HtmlSanitizer
         $definition->addAttribute('span', 'data-id', 'Text');
         $definition->addAttribute('span', 'data-label', 'Text');
         $definition->addAttribute('span', 'data-mention-suggestion-char', 'Text');
+        // The highlight node's attributes: the matched page text lives in the
+        // attribute (the block's text is only its display copy) and
+        // `data-occurrence` is the 0-based nth match inside the report element.
+        $definition->addAttribute('blockquote', 'data-redline-highlight', 'Text');
+        $definition->addAttribute('blockquote', 'data-occurrence', 'Text');
 
         return new \HTMLPurifier($config);
     }
