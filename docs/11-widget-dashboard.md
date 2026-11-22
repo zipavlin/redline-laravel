@@ -96,7 +96,7 @@ No secrets or request data - only capability flags and config names.
 All frontend source lives in [redline-app](https://github.com/zipavlin/redline-app). To develop against this package:
 
 1. In `redline-app`: `npm ci && npm run dev` - Vite serves both the widget and dashboard entries as ESM on `:5173`.
-2. In the host app, set `REDLINE_VITE_URL` (env-only) - `RedlineServiceProvider::getViteUrl()` appends `:5173`, and the Blade shells then load `src/widget.ts` / `src/dashboard.ts` (plus the Vite client) with hot reload.
+2. In the host app, set `REDLINE_VITE_URL` (env-only) - `RedlineServiceProvider::getViteUrl()` appends `:5173` when the value has no explicit port (a value with a port is used as given), and the Blade shells then load `src/widget.ts` / `src/dashboard.ts` (plus the Vite client) with hot reload.
 
 Production bundles are built in `redline-app` (`npm run build` → `dist/`), copied into this repo's `public/` (committed), and published via the `redline-assets` tag.
 

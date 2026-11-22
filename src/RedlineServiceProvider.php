@@ -265,7 +265,15 @@ class RedlineServiceProvider extends ServiceProvider
     {
         // One dev server serves both widget and dashboard entries (ESM); the $location
         // param is kept for call-site compatibility but both resolve to the same port.
-        return env('REDLINE_VITE_URL') ? rtrim(env('REDLINE_VITE_URL'), '/').':5173' : null;
+        $url = rtrim((string) env('REDLINE_VITE_URL'), '/');
+
+        if ($url === '') {
+            return null;
+        }
+
+        // A configured origin may already carry its own port (e.g. a task harness
+        // on :5174); only the port-less form gets the dev server's default.
+        return preg_match('/:\d+$/', $url) === 1 ? $url : $url.':5173';
     }
 
     /**
