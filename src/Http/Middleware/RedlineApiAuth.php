@@ -16,6 +16,7 @@ use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Exceptions\Unauthenticated;
 use Zipavlin\Redline\Models\Token;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 
 /**
  * Verifies Redline credentials on every protected API route.
@@ -165,7 +166,7 @@ class RedlineApiAuth
         // A pending (not yet approved) account may not act at all. Rejecting
         // here closes every protected endpoint in one place - including the
         // admin-only approve/reset-password routes the account must not reach.
-        if (! $user->isApproved) {
+        if (! Abilities::isApproved($user)) {
             return $this->deny($request, 'Unauthenticated.');
         }
 
@@ -206,8 +207,8 @@ class RedlineApiAuth
         if (
             $user === null
             || (int) ($user->password_epoch ?? 0) !== (int) $token->security_epoch
-            || ! $user->isApproved
-            || $user->isGuest
+            || ! Abilities::isApproved($user)
+            || Abilities::isGuest($user)
         ) {
             return $this->deny($request, 'Unauthenticated.');
         }

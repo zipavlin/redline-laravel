@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Auth;
 use Zipavlin\Redline\Contracts\Listable;
 use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 
 /**
  * Host-application session auth - the Laravel user IS the redline identity.
@@ -98,7 +99,7 @@ class LaravelAuthProvider extends AuthProvider implements Listable
         // A newly provisioned user is always approved; only a pre-existing pending
         // identity reaches this. Minting a token here would contradict the
         // middleware, which denies (HTTP 403 + marker) every token belonging to a non-approved user.
-        if (! $user->isApproved) {
+        if (! Abilities::isApproved($user)) {
             return ['status' => 'pending', 'message' => 'Account not yet approved.', 'code' => 202];
         }
 

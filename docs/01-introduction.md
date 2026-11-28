@@ -46,7 +46,7 @@ For developers and admins, a built-in **dashboard** covering reports, users, and
 analytics, where reports flow through the lifecycle `new → noticed → progress →
 resolved → done`.
 
-Features are individually switchable. Seven flags - `screenshots`, `videos`, `files`,
+Features are individually switchable. Six flags - `screenshots`, `videos`,
 `comments`, `mcp`, `walkthrough`, and `diagnostics` - are all **off** until listed in the `REDLINE_FEATURES` environment
 variable (comma-separated, additive). Enable/toggle with `php artisan redline:enable`.
 The frontend learns which features are enabled from the public bootstrap endpoint at

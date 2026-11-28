@@ -76,7 +76,7 @@ Nothing is enabled by default. Select any you want to turn on.
 Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)
 ```
 
-The choices are exactly `screenshots`, `videos`, `files`, `comments`, `mcp`, `walkthrough`, `diagnostics`. An empty answer enables
+The choices are exactly `screenshots`, `videos`, `comments`, `mcp`, `walkthrough`, `diagnostics`. An empty answer enables
 nothing. `REDLINE_FEATURES` is always written (even as an empty value) as a comma-separated
 list of the selected features.
 
@@ -205,7 +205,6 @@ The listing reads:
   Redline features - driven by REDLINE_FEATURES; every feature is off until it is listed:
   screenshots disabled
   videos     disabled
-  files      disabled
   comments   disabled
   mcp        disabled
   walkthrough disabled
@@ -220,7 +219,7 @@ set - the key is kept so the all-off state is explicit). An unknown feature name
 (exit 1) and writes nothing:
 
 ```
-  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, files, comments, mcp, walkthrough, diagnostics.
+  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.
 ```
 
 ## redline:mcp

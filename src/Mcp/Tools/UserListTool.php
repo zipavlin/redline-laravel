@@ -15,6 +15,7 @@ use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Mcp\Concerns\CanBuildQueryRequests;
 use Zipavlin\Redline\Mcp\Concerns\HasCaller;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 
 /**
  * `user_list` - the compact roster an agent needs to resolve people for
@@ -91,7 +92,7 @@ class UserListTool extends Tool
     private function rowsQuery(User $user, array $arguments): array
     {
         return [
-            'include' => ['name', 'role', ...($user->isDeveloper ? ['email'] : [])],
+            'include' => ['name', 'role', ...(Abilities::canViewMcpUserListEmail($user) ? ['email'] : [])],
             'paginate' => $this->paginateQuery($arguments),
         ];
     }

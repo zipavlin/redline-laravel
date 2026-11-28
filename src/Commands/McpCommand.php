@@ -10,6 +10,7 @@ use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Models\Token;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
+use Zipavlin\Redline\Support\Abilities;
 
 /**
  * Create / list / revoke the long-lived MCP API tokens stored in
@@ -608,13 +609,13 @@ NGINX;
      */
     private function refuseGuestOrPending(User $user): bool
     {
-        if ($user->isGuest) {
+        if (Abilities::isGuest($user)) {
             $this->error('Guest accounts cannot hold API tokens.');
 
             return true;
         }
 
-        if ($user->isPending) {
+        if (Abilities::isPending($user)) {
             $this->error('Pending accounts cannot hold API tokens. Approve them first.');
 
             return true;

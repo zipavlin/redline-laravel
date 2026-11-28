@@ -8,7 +8,6 @@ enum Feature: string
     // the redline:enable listing and REDLINE_FEATURES writes all follow it.
     case SCREENSHOTS = 'screenshots';
     case VIDEOS = 'videos';
-    case FILES = 'files';
     case COMMENTS = 'comments';
     case MCP = 'mcp';
     case WALKTHROUGH = 'walkthrough';
@@ -51,12 +50,18 @@ enum Feature: string
             return;
         }
 
+        $recovery = in_array('files', $unknown, true)
+            ? 'the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
+                .'php artisan redline:enable once the application boots)'
+            : 'fix REDLINE_FEATURES in the environment';
+
         throw new \InvalidArgumentException(sprintf(
-            'Unknown Redline feature(s): %s. Valid features: %s. Recovery: fix REDLINE_FEATURES in the environment, '
+            'Unknown Redline feature(s): %s. Valid features: %s. Recovery: %s, '
             .'then delete the cached config at bootstrap/cache/config.php (php artisan config:clear cannot run while '
             .'the application fails to boot) - the next boot re-reads the environment.',
             implode(', ', $unknown),
             implode(', ', self::validNames()),
+            $recovery,
         ));
     }
 

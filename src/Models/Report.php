@@ -19,6 +19,7 @@ use Zipavlin\Redline\Http\Query\QuerySchema;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Models\Casts\UtcDateTime;
 use Zipavlin\Redline\Models\Concerns\HasQuerySchema;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\Members;
 use Zipavlin\Redline\Support\SystemData;
 
@@ -84,29 +85,19 @@ class Report extends Model
     }
 
     /**
-     * Statuses this user may move this report to right now, given the report's
-     * current status. A transition must satisfy both the role's allowed target
-     * set and the lifecycle chain.
+     * Statuses this user may move this report to right now: the seam's target
+     * set for the caller's role, narrowed by the lifecycle chain.
      *
      * @return Status[]
      */
     public function allowedStatusTargets(User $user): array
     {
-        $targets = $user->isDeveloper
-            ? [Status::NOTICED, Status::PROGRESS, Status::RESOLVED]
-            : [Status::PROGRESS, Status::DONE]; // reporter / owner
-
         $from = Status::from($this->status);
 
         return array_values(array_filter(
-            $targets,
+            Abilities::statusTargets($user),
             fn (Status $to) => $from->canTransitionTo($to),
         ));
-    }
-
-    public function canUserSetStatus(User $user, Status $to): bool
-    {
-        return in_array($to, $this->allowedStatusTargets($user), true);
     }
 
     public function author(): BelongsTo
@@ -341,11 +332,11 @@ class Report extends Model
                 'location' => new IncludeField(column: 'location'),
                 // Developer-only, and user_agent is always stripped regardless of
                 // what was asked for - a privacy rule independent of include[].
-                // All the rules live in SystemData, the gate included: one copy
-                // of the role decision, here and in the write responses, so the
-                // two cannot drift apart.
+                // The gate is the seam's system predicate (the one SystemData::canView
+                // delegates to; the view rules stay in SystemData), so the role
+                // decision has one owner here and in the write responses.
                 'system' => new IncludeField(
-                    gate: fn (?User $user) => SystemData::canView($user),
+                    gate: fn (?User $user) => Abilities::canViewSystem($user),
                     resolver: fn (Report $report, array $attributes, ?User $user): ?array => SystemData::forViewer($user, $report->system),
                 ),
                 'author' => new IncludeField(

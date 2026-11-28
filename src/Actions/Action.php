@@ -13,6 +13,7 @@ use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
+use Zipavlin\Redline\Support\CallerResolver;
 
 /**
  * Base of the Actions layer - one class per model (Report, Comment,
@@ -66,14 +67,12 @@ abstract class Action
 
     /**
      * The redline user behind a grammar-driven request, or null. The grammar
-     * reads `$request->user()` for per-role fields; only the redline User
+     * reads the caller for per-role fields; only the redline User
      * implementation answers the operation gates, so anything else is
      * handled like no identity at all (null allows nothing).
      */
     protected function requestUser(Request $request): ?User
     {
-        $user = $request->user();
-
-        return $user instanceof User ? $user : null;
+        return CallerResolver::find($request);
     }
 }

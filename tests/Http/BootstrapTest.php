@@ -19,7 +19,7 @@ beforeEach(function () {
 it('is public - returns 200 with no auth and no cookies', function () {
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
-        ->assertJsonPath('version', 4);
+        ->assertJsonPath('version', 5);
 });
 
 // ---------------------------------------------------------------------------
@@ -30,7 +30,7 @@ it('advertises every enabled feature in enum order', function () {
     // The test harness wires all Feature cases on before boot.
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
-        ->assertJsonPath('features', ['screenshots', 'videos', 'files', 'comments', 'mcp', 'walkthrough', 'diagnostics']);
+        ->assertJsonPath('features', ['screenshots', 'videos', 'comments', 'mcp', 'walkthrough', 'diagnostics']);
 });
 
 it('advertises only the enabled features', function () {

@@ -3,10 +3,10 @@
 namespace Zipavlin\Redline\Actions;
 
 use Illuminate\Http\Request;
-use Zipavlin\Redline\Enums\Operation;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\Members;
 
 /**
@@ -25,7 +25,9 @@ class MemberActions extends Action
      */
     public function store(User $user, Request $request, Report $report): array
     {
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+        if (! Abilities::allows($user, 'report', 'assign_members', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         // The author can never be a member; an author id is dropped like an
         // already-existing pair rather than rejected.
@@ -52,7 +54,8 @@ class MemberActions extends Action
     {
         $userIds = $this->validatedUserIds($request);
 
-        if (! $this->canRemove($user, $report, $userIds)) {
+        if (! Abilities::allows($user, 'report', 'assign_members', $report->author_id)
+            && ! Abilities::isSelfRemoval($user, $userIds)) {
             throw new ForbiddenAction;
         }
 
@@ -77,25 +80,6 @@ class MemberActions extends Action
             $userIds,
             fn (string $userId) => ! $report->isAuthoredBy($userId),
         ));
-    }
-
-    /**
-     * Membership management is developer/author-only, with one exception: a
-     * reporter may remove exactly themselves. Any other target list, including
-     * one that pairs self with someone else, falls back to Operation::UPDATE.
-     * The self-removal branch also requires an eligible identity (approved,
-     * non-guest) - the same rule the write side enforces on members.
-     *
-     * @param  array<int, string>  $userIds
-     */
-    private function canRemove(User $user, Report $report, array $userIds): bool
-    {
-        if ($user->can(Operation::UPDATE, $report)) {
-            return true;
-        }
-
-        return $userIds === [$user->id]
-            && $user->isEligibleMember;
     }
 
     /**

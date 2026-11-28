@@ -10,6 +10,7 @@
 
 ## Changed
 
+- **The unused `files` feature is gone** - **breaking**: remove `files` from `REDLINE_FEATURES` (and from a cached config) before upgrading; Redline refuses to boot while it is listed. The API now advertises contract version 5.
 - **Reports carry a `system` map instead of `browser`** - **breaking**: system data now holds named sections (`browser`, `os`, a server-side `server` section, plus your own). Run `php artisan redline:update`; anything that reads or sends `browser` must switch to `system`.
 - **Basic Auth setup for agents** - `redline:mcp` asks whether your site uses HTTP Basic Auth and prints the Apache or nginx exemption with a `curl` check.
 - **Quieter composer auto-update** - `redline:update` now runs once per composer command, and only when the installed version changed.

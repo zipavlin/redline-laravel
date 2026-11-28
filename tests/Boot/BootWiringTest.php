@@ -64,6 +64,19 @@ it('fails fast at register when redline.features contains an unknown value', fun
 
     expect(fn () => $provider->register())->toThrow(
         InvalidArgumentException::class,
-        'Unknown Redline feature(s): tupo. Valid features: screenshots, videos, files, comments, mcp, walkthrough, diagnostics.',
+        'Unknown Redline feature(s): tupo. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.',
+    );
+});
+
+it('fails fast at register when the removed files feature is configured', function () {
+    config(['redline.features' => ['files']]);
+
+    $provider = new RedlineServiceProvider($this->app);
+
+    expect(fn () => $provider->register())->toThrow(
+        InvalidArgumentException::class,
+        'Unknown Redline feature(s): files. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics. '
+        .'Recovery: the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
+        .'php artisan redline:enable once the application boots)',
     );
 });

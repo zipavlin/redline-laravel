@@ -134,7 +134,7 @@ The provider is bound from `config('redline.auth.provider')` / `REDLINE_AUTH_PRO
 
 Roles are a string enum (`Zipavlin\Redline\Enums\Role`): `reporter`, `developer`, `admin`, plus the shared `guest` identity used for anonymous guest-mode submissions.
 
-Authorization is centralized in `Zipavlin\Redline\Models\User::can(Operation, ?model)`. Pending users (`status = 'pending'`) can do **nothing**; guests can only create reports and only when guest mode is on.
+Authorization is centralized in the ability map (`Zipavlin\Redline\Support\Abilities`). `Zipavlin\Redline\Models\User::can(Operation, ?model)` is the coarse report/comment facade over it; the fine-grained report cells, the user-management cells (`user.list`, `user.view`, `user.manage`) and the named predicates are consulted directly. The `self.edit_profile` cell records the ability only - `AuthController::updateMe` enforces its own two-field whitelist. Pending users (`status = 'pending'`) can do **nothing**; guests can only create reports and only when guest mode is on.
 
 | Action | Reporter | Developer | Admin |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Authorization is centralized in `Zipavlin\Redline\Models\User::can(Operation, ?m
 
 ¹ A report owner may only **Reopen** (resolved → in progress) or **Confirm** (resolved → done); developers/admins drive the main lifecycle transitions.
 
-Body edits (`EDIT`) are **author-only** - even developers/admins cannot rewrite someone else's report/comment body. Deletion (`DELETE`) is owner *or* admin. Status changes, pin moves and media attachment (`UPDATE`) are developer+ or the report owner.
+Body edits (`EDIT`) are **author-only** - even developers/admins cannot rewrite someone else's report/comment body. Deletion (`DELETE`) is owner *or* admin. The six report write cells - `set_status`, `move_pin`, `attach_media`, `assign_priority`, `assign_due_at` and `assign_members` (the coarse `UPDATE` rollup) - are developer+ or the report owner.
 
 ### Seeding the first admin
 

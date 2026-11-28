@@ -285,14 +285,14 @@ it('reports the missing composer hook in dry-run mode', function () {
 // ---------------------------------------------------------------------------
 
 it('prints the enabled feature state in dry-run and the post-update summary', function () {
-    config(['redline.features' => ['files', 'comments']]);
+    config(['redline.features' => ['videos', 'comments']]);
 
     $this->artisan('redline:update --dry-run')
-        ->expectsOutputToContain('   - Features: files, comments enabled; every other feature is off.')
+        ->expectsOutputToContain('   - Features: videos, comments enabled; every other feature is off.')
         ->assertExitCode(0);
 
     $this->artisan('redline:update --force')
-        ->expectsOutputToContain('  Features: files, comments enabled; every other feature is off.')
+        ->expectsOutputToContain('  Features: videos, comments enabled; every other feature is off.')
         ->assertExitCode(0);
 });
 
@@ -305,13 +305,13 @@ it('prints an explicit none-enabled feature state in dry-run', function () {
 });
 it('stops a host behind HTTP Basic Auth off when mcp is off, points it at docs/12-mcp.md when on', function () {
     // the pointer rides the post-update summary's feature-state area
-    config(['redline.features' => ['files', 'comments', 'mcp']]);
+    config(['redline.features' => ['videos', 'comments', 'mcp']]);
 
     $this->artisan('redline:update --force')
         ->expectsOutputToContain('docs/12-mcp.md')
         ->assertExitCode(0);
 
-    config(['redline.features' => ['files', 'comments']]);
+    config(['redline.features' => ['videos', 'comments']]);
 
     $this->artisan('redline:update --force')
         ->doesntExpectOutputToContain('docs/12-mcp.md')

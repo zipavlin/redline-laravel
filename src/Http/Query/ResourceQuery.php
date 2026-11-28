@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\QueryOperator;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\CallerResolver;
 
 /**
  * A parsed-and-ready query against one resource's QuerySchema. Entry point is
@@ -54,9 +55,7 @@ final class ResourceQuery
     /** The authenticated user - for resolvers that need it (e.g. `mine`). */
     public function user(): ?User
     {
-        $user = $this->request->user();
-
-        return $user instanceof User ? $user : null;
+        return CallerResolver::find($this->request);
     }
 
     /** Split a comma-separated value (or pass an already-array value through). */

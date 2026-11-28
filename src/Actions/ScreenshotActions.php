@@ -7,10 +7,12 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Zipavlin\Redline\Enums\Feature;
 use Zipavlin\Redline\Enums\Operation;
+use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
@@ -45,7 +47,10 @@ class ScreenshotActions extends Action
     public function store(User $user, Report $report, Request $request): ?Screenshot
     {
         $this->assertFeature(Feature::SCREENSHOTS);
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+
+        if (! Abilities::allows($user, 'report', 'attach_media', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         $existing = app(Screenshot::class)->where('report_id', $report->id)->first();
 

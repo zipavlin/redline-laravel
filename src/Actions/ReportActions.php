@@ -16,6 +16,7 @@ use Zipavlin\Redline\Enums\Priority;
 use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Enums\Status;
+use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Exceptions\InvalidStatusTransition;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Mail\NewReportMail;
@@ -23,6 +24,7 @@ use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 use Zipavlin\Redline\Support\SafeLog;
 use Zipavlin\Redline\Support\SystemData;
@@ -256,15 +258,23 @@ class ReportActions extends Action
      * Move a report along the status lifecycle (HTTP PATCH
      * /report/{report}/status and MCP report_update_status).
      *
-     * Order matters and is shared by both surfaces: role gate, then status
-     * validation (422), then the transition check (403), then - with the
+     * Two layers, in a fixed order shared by both surfaces: the `set_status`
+     * cell (who may attempt a change), status validation (422), then the named
+     * target set intersected with the lifecycle chain (403), then - with the
      * previous status captured BEFORE the update - the Commit side effect.
      *
-     * @param  mixed  $statusValue  the raw wire string
+     * A null caller is refused by the cell check rather than by a type error,
+     * so a surface that resolves its caller through the sealed resolver can
+     * call this directly.
+     *
+     * @param  mixed  $statusValue  the raw wire value: untrusted, so its
+     *                              validation stays here (a 422, not a type error)
      */
-    public function updateStatus(Report $report, User $user, mixed $statusValue): Report
+    public function updateStatus(Report $report, ?User $user, mixed $statusValue): Report
     {
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+        if ($user === null || ! Abilities::allows($user, 'report', 'set_status', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         $validated = Validator::make(['status' => $statusValue], [
             'status' => ['required', Rule::enum(Status::class)],
@@ -272,9 +282,10 @@ class ReportActions extends Action
 
         $target = Status::from($validated['status']);
         $previous = Status::from($report->status);
+        $allowed = $report->allowedStatusTargets($user);
 
-        if (! $report->canUserSetStatus($user, $target)) {
-            throw new InvalidStatusTransition($previous, $target, $report->allowedStatusTargets($user));
+        if (! in_array($target, $allowed, true)) {
+            throw new InvalidStatusTransition($previous, $target, $allowed);
         }
 
         $report->update(['status' => $target->value]);
@@ -285,13 +296,16 @@ class ReportActions extends Action
     }
 
     /**
-     * Set the priority (HTTP PATCH /report/{report}/priority). The UPDATE gate
-     * lets owners and developers through. Unlike status there is no transition
-     * graph - any of the four levels is settable at any time.
+     * Set the priority (HTTP PATCH /report/{report}/priority). The
+     * `assign_priority` cell lets owners and developers through. Unlike status
+     * there is no transition graph - any of the four levels is settable at any
+     * time.
      */
     public function updatePriority(Report $report, User $user, Request $request): Report
     {
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+        if (! Abilities::allows($user, 'report', 'assign_priority', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         $validated = $request->validate([
             'priority' => ['required', Rule::enum(Priority::class)],
@@ -311,7 +325,9 @@ class ReportActions extends Action
      */
     public function updateDueAt(Report $report, User $user, Request $request): Report
     {
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+        if (! Abilities::allows($user, 'report', 'assign_due_at', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         $validated = $request->validate([
             'due_at' => ['present', 'nullable', 'date'],
@@ -327,7 +343,9 @@ class ReportActions extends Action
      */
     public function updatePin(Report $report, User $user, Request $request): Report
     {
-        $this->assertAllowed($user, Operation::UPDATE, $report);
+        if (! Abilities::allows($user, 'report', 'move_pin', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
 
         $validated = $request->validate([
             'x' => ['required', 'numeric'],

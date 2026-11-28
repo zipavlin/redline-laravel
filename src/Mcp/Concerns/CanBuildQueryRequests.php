@@ -9,7 +9,7 @@ use Zipavlin\Redline\Models\User;
 /**
  * Synthetic HTTP requests for the MCP read tools.
  *
- * The tools drive `ResourceQuery` - which reads `$request->user()` for the
+ * The tools drive `ResourceQuery` - which reads the caller for the
  * `filter[mine]` resolver and for developer-gated includes (`system`). A
  * synthetic request MUST therefore carry the authenticated caller's user
  * resolver, every time: without it `filter[mine]` silently returns zero rows

@@ -16,6 +16,7 @@ use Zipavlin\Redline\Mcp\Concerns\CanMapActionErrors;
 use Zipavlin\Redline\Mcp\Concerns\CanResolveReport;
 use Zipavlin\Redline\Mcp\Concerns\HasCaller;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 
 /**
  * `report_get` - a full single-report read through the shared
@@ -115,7 +116,7 @@ class ReportGetTool extends Tool
                 // site: only developers acknowledge, and a report that is not
                 // new has nothing to acknowledge (a repeat call is a silent
                 // no-op, matching HTTP's show endpoint).
-                if (! $user->isDeveloper) {
+                if (! Abilities::isDeveloper($user)) {
                     return Response::error('Only developers may mark a report noticed.');
                 }
 
@@ -142,7 +143,7 @@ class ReportGetTool extends Tool
         return [
             'include' => [
                 ...array_slice(self::FULL_INCLUDES, 0, self::AUTHOR_AFTER),
-                'author' => implode(',', $user->isDeveloper ? ['id', 'name', 'email'] : ['id', 'name']),
+                'author' => implode(',', Abilities::canViewMcpAuthorEmail($user) ? ['id', 'name', 'email'] : ['id', 'name']),
                 ...array_slice(self::FULL_INCLUDES, self::AUTHOR_AFTER),
             ],
         ];

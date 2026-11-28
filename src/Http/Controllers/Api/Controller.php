@@ -3,8 +3,8 @@
 namespace Zipavlin\Redline\Http\Controllers\Api;
 
 use Illuminate\Http\Request;
-use Zipavlin\Redline\Exceptions\Unauthenticated;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\CallerResolver;
 
 /**
  * The redline API controllers' shared plumbing: how the authenticated redline
@@ -16,12 +16,6 @@ class Controller extends \Illuminate\Routing\Controller
 {
     protected function authUser(Request $request): User
     {
-        $user = $request->user();
-
-        if (! $user instanceof User) {
-            throw new Unauthenticated;
-        }
-
-        return $user;
+        return CallerResolver::assert($request);
     }
 }

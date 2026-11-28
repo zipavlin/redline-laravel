@@ -188,7 +188,7 @@ JWT payload attached by `RedlineApiAuth` - never from client input.
 All report routes are protected. Route names: only the auth routes and `bootstrap` carry
 `->name()`; the resource routes below are unnamed in `routes/api.php`.
 
-| Method | Path | Controller action | Operation gate |
+| Method | Path | Controller action | Gate |
 |---|---|---|---|
 | GET | `/report/aggregate` | `ReportController@aggregate` | LIST |
 | GET | `/report` | `ReportController@index` | LIST |
@@ -196,28 +196,32 @@ All report routes are protected. Route names: only the auth routes and `bootstra
 | GET | `/report/{report}` | `ReportController@show` | VIEW |
 | PATCH | `/report/{report}` | `ReportController@update` | EDIT (author only) |
 | DELETE | `/report/{report}` | `ReportController@destroy` | DELETE (own or admin) |
-| POST | `/report/{report}/move` | `ReportController@move` | UPDATE (own or developer+) |
-| PATCH | `/report/{report}/status` | `ReportController@status` | UPDATE + transition rules |
-| PATCH | `/report/{report}/priority` | `ReportController@priority` | UPDATE (own or developer+) |
-| PATCH | `/report/{report}/due_at` | `ReportController@dueAt` | UPDATE (own or developer+) |
-| POST | `/report/{report}/member` | `MemberController@store` | UPDATE (own or developer+) |
-| DELETE | `/report/{report}/member` | `MemberController@destroy` | UPDATE (own or developer+) or self-removal |
+| POST | `/report/{report}/move` | `ReportController@move` | `move_pin` (own or developer+) |
+| PATCH | `/report/{report}/status` | `ReportController@status` | `set_status` + transition rules |
+| PATCH | `/report/{report}/priority` | `ReportController@priority` | `assign_priority` (own or developer+) |
+| PATCH | `/report/{report}/due_at` | `ReportController@dueAt` | `assign_due_at` (own or developer+) |
+| POST | `/report/{report}/member` | `MemberController@store` | `assign_members` (own or developer+) |
+| DELETE | `/report/{report}/member` | `MemberController@destroy` | `assign_members` (own or developer+) or self-removal (named predicate) |
 | GET | `/report/{report}/comment` | `CommentController@index` | LIST |
 | POST | `/report/{report}/comment` | `CommentController@store` | CREATE (+ `comments` feature) |
 | PATCH | `/report/{report}/comment/{comment}` | `CommentController@update` | EDIT (author only) |
 | DELETE | `/report/{report}/comment/{comment}` | `CommentController@destroy` | DELETE (own or admin) |
 | GET | `/report/{report}/screenshot` | `ScreenshotController@show` | VIEW |
-| POST | `/report/{report}/screenshot` | `ScreenshotController@store` | UPDATE (own or developer+) (+ `screenshots` feature) |
+| POST | `/report/{report}/screenshot` | `ScreenshotController@store` | `attach_media` (own or developer+) (+ `screenshots` feature) |
 | GET | `/report/{report}/screenshot/{screenshot}/binary` | `ScreenshotController@binary` | VIEW + parent check |
 | GET | `/report/{report}/video` | `VideoController@show` | VIEW |
-| POST | `/report/{report}/video` | `VideoController@store` | UPDATE (own or developer+) (+ `videos` feature) |
+| POST | `/report/{report}/video` | `VideoController@store` | `attach_media` (own or developer+) (+ `videos` feature) |
 | GET | `/report/{report}/video/{video}/binary` | `VideoController@binary` | VIEW + parent check |
 
-Operation gates come from `Zipavlin\Redline\Models\User::can()`:
-`UPDATE` = developer/admin **or** the report's author; `EDIT` = author only; `DELETE` =
-admin or author; `LIST`/`VIEW`/`CREATE` = any approved role (plus Guest for `CREATE` in
-guest mode). `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs; nested-child
-routes also verify the child belongs to the parent report (mismatch → 404).
+Gates come from `Zipavlin\Redline\Support\Abilities`: the fine-grained report cells
+(`set_status`, `move_pin`, `attach_media`, `assign_priority`, `assign_due_at`,
+`assign_members`) and the named predicates are consulted directly, and the coarse
+`Operation` gates (`LIST`/`VIEW`/`CREATE`/`EDIT`/`DELETE`) come from
+`Zipavlin\Redline\Models\User::can()`. `UPDATE` remains the facade rollup of the six
+report write cells: developer/admin **or** the report's author; `EDIT` = author only;
+`DELETE` = admin or author; `LIST`/`VIEW`/`CREATE` = any approved role (plus Guest for
+`CREATE` in guest mode). `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs;
+nested-child routes also verify the child belongs to the parent report (mismatch → 404).
 
 ### `GET /report` and `GET /report/aggregate`
 
@@ -226,9 +230,10 @@ authenticated roles see **all** reports (no ownership scoping); `filter[mine]=1`
 to the caller's own. `index` accepts `filter[]`, `include[]`, `sort[]`, `paginate[]`;
 `aggregate` accepts `filter[]`, `aggregate[]`, `group_by[]`.
 
-> The `system` include is developer-only, and `browser.user_agent` is stripped from it
-> regardless of role - a privacy rule independent of `include[]`. Reporters get no
-> `system` key at all: the include is silently omitted for them, never a 403.
+> The `system` include is developer-only (`Abilities::canViewSystem()`), and
+> `browser.user_agent` is stripped from it regardless of role - a privacy rule
+> independent of `include[]`. Reporters get no `system` key at all: the include is
+> silently omitted for them, never a 403.
 
 ### `POST /report`
 
@@ -286,7 +291,7 @@ Single report, shaped by `include[]` (`filter`/`sort`/`paginate`/`aggregate` are
 accepted here - sending them is a 422).
 
 Side effect: when a **developer** (developer or admin) views a report whose status is
-`new`, it is automatically advanced to `noticed`.
+`new`, it is automatically advanced to `noticed` (`Abilities::shouldAutoAcknowledge()`).
 
 - `200` - the report resource.
 
@@ -307,7 +312,7 @@ admin. The report's `redline_members` rows are removed by the foreign key's
 
 ### `POST /report/{report}/move`
 
-Relocate the pin. Own or developer+.
+Relocate the pin. The `move_pin` cell: own or developer+.
 
 | Field | Rules |
 |---|---|
@@ -321,8 +326,8 @@ Replaces the report's whole `pin` object.
 
 ### `PATCH /report/{report}/status`
 
-Change status. The `UPDATE` gate lets owners and developers through; the transition is
-then constrained by role **and** the lifecycle chain - see [Status lifecycle](#status-lifecycle).
+Change status. The `set_status` cell lets owners and developers through; the transition
+is then constrained by role **and** the lifecycle chain - see [Status lifecycle](#status-lifecycle).
 Body: `{ "status": "new"|"noticed"|"progress"|"resolved"|"done" }`.
 
 Side effect: the developer **Claim** action (`noticed -> progress`) records the acting
@@ -338,8 +343,9 @@ best-effort and never fails the status change. Any other transition (including a
 
 ### `PATCH /report/{report}/priority`
 
-Set priority. The `UPDATE` gate lets owners and developers through; unlike status there is
-**no** transition graph - any of `low|normal|high|critical` is settable at any time. Body:
+Set priority. The `assign_priority` cell lets owners and developers through; unlike
+status there is **no** transition graph - any of `low|normal|high|critical` is settable
+at any time. Body:
 `{ "priority": "low"|"normal"|"high"|"critical" }`.
 
 - `200` - the updated report.
@@ -348,8 +354,8 @@ Set priority. The `UPDATE` gate lets owners and developers through; unlike statu
 
 ### `PATCH /report/{report}/due_at`
 
-Set or clear the triage deadline. The `UPDATE` gate lets owners and developers through (the
-same gate priority uses). Body: `{ "due_at": <RFC3339> | null }`.
+Set or clear the triage deadline. The `assign_due_at` cell lets owners and developers
+through (the same scope `assign_priority` uses). Body: `{ "due_at": <RFC3339> | null }`.
 
 | Field | Rules |
 |---|---|
@@ -373,8 +379,11 @@ DELETE /{redline.path}/api/report/{report}/member
 ```
 
 Body: `{ "user_ids": ["<uuid>", ...] }` - required, array, **1..100** ids (each a string
-up to 255 chars). Both are gated by `Operation::UPDATE` on the report (developer/admin or
-the report's author), except `DELETE` additionally lets an eligible (approved, non-guest) caller remove exactly themselves by passing only their own id; everyone else, and any other id list, gets `403`.
+up to 255 chars). `POST` is gated strictly by the report's `assign_members` cell
+(developer/admin or the report's author); `DELETE` allows that cell **or** the named
+self-removal predicate (`Abilities::isSelfRemoval`) - an eligible (approved, non-guest)
+caller removing exactly themselves by passing only their own id; everyone else, and any
+other id list, gets `403`.
 
 - **The report's author is never a member** - the author is the `author` relation, while
   `members` holds additional collaborators. An author id sent to `POST` is dropped like an
@@ -391,6 +400,9 @@ the report's author), except `DELETE` additionally lets an eligible (approved, n
   unknown id is simply a no-op.
 
 ### Comments
+
+The four gates are the map's `comment` cells - `list`, `create`, `edit_body` (own only)
+and `delete` (own, or admin for any) - so HTTP and MCP share one rule.
 
 - `GET /report/{report}/comment` - all comments for the report, oldest first
   (`orderBy('created_at')` asc), each with its `author` relation loaded. Plain array
@@ -425,16 +437,18 @@ the report's author), except `DELETE` additionally lets an eligible (approved, n
 - `GET /report/{report}/video/{video}/binary` - serves the stored file bytes. 404 if the
   video belongs to a different report.
 
-> There is no generic file-upload endpoint. The `files` feature name exists in the
-> feature enum/config but has no corresponding route in `routes/api.php`; only
-> screenshots and videos have endpoints.
+> There is no generic file-upload endpoint; only screenshots and videos have
+> endpoints in `routes/api.php`.
 
 ## Users
 
-All user endpoints are **admin-only** (non-admin → `403` `"Admin access required."`),
-with one exception: the `GET /user` list is available to **any authenticated user**
-(the widget's member picker needs it). PII stays behind explicit `include[]` there -
-the base row is `id`/`status`/`created_at`.
+Every user endpoint except the list consults the ability map's user cells -
+`user.view` for the reads (`aggregate`, `show`), `user.manage` for the writes,
+approve and reset-password - which are admin-only (non-admin → `403`
+`"Admin access required."`). The one exception is `GET /user`, the `user.list`
+cell: available to **any approved caller** (the widget's member picker needs
+it). PII stays behind explicit `include[]` there - the base row is
+`id`/`status`/`created_at`.
 
 | Method | Path | Action | Notes |
 |---|---|---|---|
@@ -487,8 +501,8 @@ Response (`200`):
 
 ```json
 {
-  "version": 2,
-  "features": ["screenshots", "videos", "files", "comments", "mcp", "walkthrough", "diagnostics"],
+  "version": 5,
+  "features": ["screenshots", "videos", "comments", "mcp", "walkthrough", "diagnostics"],
   "capabilities": {
     "guest_reporting": false,
     "auth": {
@@ -688,7 +702,7 @@ Includes:
 |---|---|---|
 | `title` | column/accessor | derived: first non-empty body line, tags stripped, truncated ~60 chars |
 | `body`, `pin`, `element`, `url`, `location` | columns | |
-| `system` | gated | developer-only (`isDeveloper`): a map of named sections - `browser` and `os` from the widget, a `server` section derived by this backend, plus any host-provided sections. `browser.user_agent` is stripped for every role including developers; a viewer without the gate gets no `system` key at all |
+| `system` | gated | developer-only (`Abilities::canViewSystem()`): a map of named sections - `browser` and `os` from the widget, a `server` section derived by this backend, plus any host-provided sections. `browser.user_agent` is stripped for every role including developers; a viewer without the gate gets no `system` key at all |
 | `author` | relation | attributes `id,name,email`, default `id,name` |
 | `screenshot` | relation / `:exists` | attributes `id,url` |
 | `video` | relation / `:exists` | attributes `id,url` |
@@ -709,21 +723,25 @@ Aggregates:
 
 ### User resource whitelist (`User::querySchema()`)
 
-Serves the `/user` endpoints (the list is available to any authenticated user;
-writes and the remaining endpoints are admin-only) **and** relation-attribute
+Serves the `/user` endpoints (the list is the `user.list` cell, open to any
+approved caller; writes and the remaining endpoints are the admin-only
+`user.view`/`user.manage` cells) **and** relation-attribute
 delegation from `filter[author.name:like]` on `/report`. The delegation boundary is
 `FilterField::$relatedFilters` - declaring `email`/`role`/`status` here does **not** make
 them reachable through `/report`'s `author` relation.
 
-Filters: `search` (`like`; name OR email), `name` (string set), `email` (string set),
-`role` (`eq`,`in`), `status` (`eq`,`in`).
+Filters: `search` (`like`; name OR email - the email branch is gated by
+`Abilities::canViewUserEmail()`), `name` (string set), `email` (string set,
+developer-only via `Abilities::canViewUserEmail()`; a non-developer `filter[email]`
+is a 422), `role` (`eq`,`in`), `status` (`eq`,`in`).
 
 Sortable: `name`, `created_at`, `reports_count`, `comments_count`. Default sort:
 `name` asc, `id` asc.
 
-Includes: `name`, `email`, `role`, `initials` (columns/accessor); `reports` (`:count`),
-`comments` (`:count`); `stats` (resolver: `{ reports, open, resolved }` counts by status
-group).
+Includes: `name`, `email` (column; developer-only via `Abilities::canViewUserEmail()` -
+a non-developer include is a 422, never a silently absent key), `role`, `initials`
+(columns/accessor); `reports` (`:count`), `comments` (`:count`); `stats` (resolver:
+`{ reports, open, resolved }` counts by status group).
 
 Aggregates: `status` (`count`).
 
@@ -741,8 +759,9 @@ new <-> noticed <-> progress <-> resolved <-> done
 (`Status::canTransitionTo()` - edges `new↔noticed`, `noticed↔progress`,
 `progress↔resolved`, `resolved↔done`, `noticed↔resolved`.)
 
-A transition must satisfy **both** the role's allowed target set and the lifecycle chain
-(`Report::allowedStatusTargets()`):
+A transition must satisfy **both** the role's allowed target set
+(`Abilities::statusTargets()`) and the lifecycle chain (`Report::allowedStatusTargets()`
+intersects the two):
 
 | Actor | Allowed targets | Consequence |
 |---|---|---|
@@ -756,9 +775,10 @@ may move `resolved → done` (Confirm) and `resolved → progress` (Reopen), but
 transition."`.
 
 Two implicit transitions happen outside the PATCH endpoint: viewing a `new` report as a
-developer auto-advances it to `noticed` (GET `report/{report}`), and new reports are
-created at `new`. Additionally, the PATCH Claim (`noticed -> progress`) auto-assigns the
-acting user as a member when eligible (see the status endpoint above).
+developer auto-advances it to `noticed` (GET `report/{report}`, through
+`Abilities::shouldAutoAcknowledge()`), and new reports are created at `new`. Additionally,
+the PATCH Claim (`noticed -> progress`) auto-assigns the acting user as a member when
+eligible (see the status endpoint above).
 
 Status groups for querying (`Status::openValues()` / `closedValues()`): open =
 `new, noticed, progress` (group `unresolved`); closed = `resolved, done` (group

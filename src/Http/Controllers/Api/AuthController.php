@@ -15,6 +15,7 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Auth\AuthProvider;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\Origin;
 
 class AuthController extends Controller
@@ -46,7 +47,7 @@ class AuthController extends Controller
 
         $this->auth->afterRegister($user);
 
-        if ($user->isPending) {
+        if (Abilities::isPending($user)) {
             return $this->error([$this->auth->pendingMessage()], 202, pending: true);
         }
 

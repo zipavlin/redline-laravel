@@ -65,7 +65,6 @@ it('lists every feature with its state when called without arguments', function 
     $this->artisan('redline:enable')
         ->expectsOutputToContain('screenshots disabled')
         ->expectsOutputToContain('videos      disabled')
-        ->expectsOutputToContain('files       disabled')
         ->expectsOutputToContain('comments    enabled')
         ->expectsOutputToContain('mcp         disabled')
         ->expectsOutputToContain('walkthrough disabled')
@@ -98,8 +97,8 @@ it('enables space-separated and repeated arguments', function () {
     enableCommandEnv($this->envPath);
     config(['redline.features' => []]);
 
-    $this->artisan('redline:enable', ['feature' => ['videos', 'files']])
-        ->expectsOutputToContain('REDLINE_FEATURES=videos,files')
+    $this->artisan('redline:enable', ['feature' => ['videos', 'comments']])
+        ->expectsOutputToContain('REDLINE_FEATURES=videos,comments')
         ->assertExitCode(0);
 });
 
@@ -140,7 +139,20 @@ it('fails with a clear error and writes nothing for an unknown feature name', fu
     $before = file_get_contents($this->envPath);
 
     $this->artisan('redline:enable', ['feature' => ['vidoes']])
-        ->expectsOutputToContain('Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, files, comments, mcp, walkthrough, diagnostics.')
+        ->expectsOutputToContain('Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.')
+        ->assertExitCode(1);
+
+    expect(file_get_contents($this->envPath))->toBe($before);
+});
+
+it('rejects the removed files feature and writes nothing', function () {
+    fakeEnableCommand($this->envPath);
+    enableCommandEnv($this->envPath, 'videos');
+    config(['redline.features' => ['videos']]);
+    $before = file_get_contents($this->envPath);
+
+    $this->artisan('redline:enable', ['feature' => ['files']])
+        ->expectsOutputToContain('the files feature was removed in version 5')
         ->assertExitCode(1);
 
     expect(file_get_contents($this->envPath))->toBe($before);

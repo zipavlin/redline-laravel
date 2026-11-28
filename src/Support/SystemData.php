@@ -108,13 +108,13 @@ class SystemData
     }
 
     /**
-     * Whether this viewer may be shown system data at all - the single place
-     * the role decision lives, consulted by both forViewer() (the value) and
-     * response builders (the key's presence).
+     * Whether this viewer may be shown system data at all - delegates to the
+     * seam's system predicate so the role fact has one owner. Consulted by both
+     * forViewer() (the value) and response builders (the key's presence).
      */
     public static function canView(?User $viewer): bool
     {
-        return $viewer?->isDeveloper === true;
+        return Abilities::canViewSystem($viewer);
     }
 
     /**

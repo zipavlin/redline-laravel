@@ -5,6 +5,7 @@ namespace Zipavlin\Redline\Mcp\Concerns;
 use Illuminate\Http\Request as HttpRequest;
 use Laravel\Mcp\Response;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\CallerResolver;
 
 /**
  * Who is calling a tool, and the single no-caller rejection every tool shares.
@@ -19,9 +20,7 @@ trait HasCaller
      */
     protected function caller(HttpRequest $incoming): ?User
     {
-        $user = $incoming->user();
-
-        return $user instanceof User ? $user : null;
+        return CallerResolver::find($incoming);
     }
 
     /**

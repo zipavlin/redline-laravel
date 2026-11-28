@@ -148,6 +148,11 @@ in `src/Models/`; see the docblock on `QuerySchema` for the full reference.
 - `ParsedQuery` - immutable result; controllers call `->rows()` / `->aggregate()` /
   `->statusCounts()`.
 
+Role-gated grammar targets consult the seam's named predicates, never an inlined role
+read: `Abilities::canViewUserEmail()` gates the user `email` include/filter and the
+email branch of the user search box (a denied include is a 422), and
+`Abilities::canViewSystem()` gates the report `system` include (a silent omission).
+
 ### Report members - `redline_members` pivot
 
 Many-to-many report ↔ user members live in a plain `belongsToMany` pivot
@@ -164,16 +169,17 @@ Endpoints (inside the protected `RedlineApiAuth` + `RedlineCsrf` group):
 
 | Method | Path | Behaviour |
 |---|---|---|
-| POST | `/report/{report}/member` | body `{"user_ids": [...]}`; `Operation::UPDATE`-gated (developer/admin/author); additive + idempotent (`syncWithoutDetaching`); unknown ids → 422 |
-| DELETE | `/report/{report}/member` | body `{"user_ids": [...]}`; `Operation::UPDATE`-gated (developer/admin/author) **or** an eligible (approved, non-guest) caller removing exactly themselves; idempotent (`detach`); removes only existing pairs |
+| POST | `/report/{report}/member` | body `{"user_ids": [...]}`; `assign_members`-gated (developer/admin/author); additive + idempotent (`syncWithoutDetaching`); unknown ids → 422 |
+| DELETE | `/report/{report}/member` | body `{"user_ids": [...]}`; `assign_members`-gated (developer/admin/author) **or** the named self-removal predicate (`Abilities::isSelfRemoval` - an eligible (approved, non-guest) caller removing exactly themselves); idempotent (`detach`); removes only existing pairs |
 
 Both respond `{ "members": [ { id, name, initials } ] }` - the report's full current
 list, sorted by `name` then `id` (the shared `Support\Members::forReport()` projection -
 fetches the eager-loaded relation when present, the live query otherwise, and excludes
 the author; also used by the read grammar, the status response and `fromUsers()`
-underneath, so the surfaces cannot drift). The write-side helpers live in
-`MemberActions` (author-id dropping, self-removal policy); eligibility (approved +
-non-guest) is `User::isEligibleMember` / `scopeWhereEligibleMember()`.
+underneath, so the surfaces cannot drift). `MemberActions` owns the author-id
+dropping; the self-removal rule is `Abilities::isSelfRemoval`, and eligibility
+(approved + non-guest) is `Abilities::isEligibleMember` /
+`scopeWhereEligibleMember()` (`User::isEligibleMember` delegates to it).
 
 Read grammar on `Report::querySchema()`: include target `members` (relation
 `members`; bare / `:count` / `:exists` → `members_count`/`members_exists`) and filter
@@ -226,7 +232,7 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
 
 ### Features & mail
 
-- `REDLINE_FEATURES` - comma-separated list (`screenshots, videos, files, comments, mcp, walkthrough`);
+- `REDLINE_FEATURES` - comma-separated list (`screenshots, videos, comments, mcp, walkthrough, diagnostics`);
   additive opt-in, a feature is off unless listed; an unknown value is a config error thrown
   at boot. `mcp` gates the MCP server: when enabled, `Mcp::web()` mounts
   `{redline.path}/api/mcp` (server shell `src/Mcp/RedlineServer.php`, eight tools:

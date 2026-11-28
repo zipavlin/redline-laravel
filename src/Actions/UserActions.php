@@ -6,17 +6,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
-use Zipavlin\Redline\Enums\Operation;
 use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
-use Zipavlin\Redline\Exceptions\Unauthenticated;
 use Zipavlin\Redline\Mail\RegistrationApprovedMail;
 use Zipavlin\Redline\Mail\UserInvitationMail;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
 use Zipavlin\Redline\Rules\UniqueUserEmailRule;
+use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\CallerResolver;
 
 /**
  * User management (HTTP /user surface) - grammar-driven reads plus the
@@ -36,7 +36,9 @@ class UserActions extends Action
      */
     public function list(Request $request): array
     {
-        $this->assertAllowed($this->requestUser($request), Operation::LIST);
+        if (! Abilities::allows($this->requestUser($request), 'user', 'list')) {
+            throw new ForbiddenAction;
+        }
 
         return User::resourceQuery($request)
             ->use(QueryCapability::FILTER, QueryCapability::INCLUDE, QueryCapability::SORT, QueryCapability::PAGINATE)
@@ -50,7 +52,7 @@ class UserActions extends Action
      */
     public function aggregate(Request $request): array
     {
-        $this->assertAdmin($request);
+        $this->assertAdmin($request, 'view');
 
         return User::resourceQuery($request)
             ->use(QueryCapability::FILTER, QueryCapability::AGGREGATE)
@@ -64,7 +66,7 @@ class UserActions extends Action
      */
     public function show(Request $request, $user): array
     {
-        $this->assertAdmin($request);
+        $this->assertAdmin($request, 'view');
 
         $model = app(User::class)->findOrFail($user);
 
@@ -138,7 +140,7 @@ class UserActions extends Action
         // instance can be locked out of all admin-only actions.
         $demotes = isset($validated['role']) && $validated['role'] !== Role::ADMIN;
         $deactivates = isset($validated['status']) && $validated['status'] !== 'approved';
-        if (($demotes || $deactivates) && $this->isLastAdmin($model)) {
+        if (($demotes || $deactivates) && Abilities::isLastAdmin($model)) {
             abort(422, 'Cannot demote or deactivate the last remaining admin.');
         }
 
@@ -170,7 +172,7 @@ class UserActions extends Action
 
         $model = app(User::class)->findOrFail($user);
 
-        if ($this->isLastAdmin($model)) {
+        if (Abilities::isLastAdmin($model)) {
             abort(422, 'Cannot delete the last remaining admin.');
         }
 
@@ -228,19 +230,16 @@ class UserActions extends Action
     // -----------------------------------------------------------------------
 
     /**
-     * The admin gate for every non-list operation: a missing identity is
-     * defense-in-depth behind the middleware's own denial (contract v3:
-     * 403 + the error marker), a non-admin caller is the endpoint's own
-     * 403 vocabulary.
+     * The user-management gate: the map's user cells (view and manage are
+     * admin-only). A missing identity is defense-in-depth behind the
+     * middleware's own denial (contract v3: 403 + the error marker), a
+     * non-admin caller is the endpoint's own 403 vocabulary.
      */
-    private function assertAdmin(Request $request): void
+    private function assertAdmin(Request $request, string $action = 'manage'): void
     {
-        if (! $request->user() instanceof User) {
-            // Unauthenticated (403): prevents the Basic-auth dialog from re-triggering.
-            throw new Unauthenticated;
-        }
+        $user = CallerResolver::assert($request);
 
-        if (! $request->user()->isAdmin) {
+        if (! Abilities::allows($user, 'user', $action)) {
             throw new ForbiddenAction('Admin access required.');
         }
     }
@@ -301,15 +300,6 @@ class UserActions extends Action
     private function notifyApproved(User $user): void
     {
         RedlineServiceProvider::mail($user->email, new RegistrationApprovedMail($user->name, app(StorageProvider::class)->dashboardUrl()));
-    }
-
-    /**
-     * True when $model is an admin and no other admin remains.
-     */
-    private function isLastAdmin(User $model): bool
-    {
-        return $model->role === Role::ADMIN
-            && app(User::class)->where('role', Role::ADMIN)->where('id', '!=', $model->id)->doesntExist();
     }
 
     /**

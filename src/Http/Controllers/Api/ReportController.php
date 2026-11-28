@@ -11,6 +11,7 @@ use Zipavlin\Redline\Http\Query\QuerySchema;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\Members;
 use Zipavlin\Redline\Support\SystemData;
 
@@ -47,8 +48,8 @@ class ReportController extends Controller
     {
         // HTTP's new -> noticed auto-acknowledge, through the same write path
         // the MCP report_get mark_noticed input uses - no duplicated semantics.
-        // The acknowledge is the developer caller's side effect only: every
-        // other caller gets a plain read.
+        // The seam owns the decision: every non-developer caller gets a plain
+        // read.
         $user = $this->authUser($request);
 
         // Validate the READ first - the VIEW gate and the include[] grammar run
@@ -56,7 +57,7 @@ class ReportController extends Controller
         // never leave the status write behind.
         $query = $this->actions->includeQuery($request, $user);
 
-        if ($report->status === Status::NEW->value && $user->isDeveloper) {
+        if (Abilities::shouldAutoAcknowledge($user, $report)) {
             $report = $this->actions->updateStatus($report, $user, Status::NOTICED->value);
         }
 
@@ -151,7 +152,7 @@ class ReportController extends Controller
     {
         $body = $report->toArray();
 
-        if (SystemData::canView($user)) {
+        if (Abilities::canViewSystem($user)) {
             $body['system'] = SystemData::forViewer($user, $report->system);
         }
 

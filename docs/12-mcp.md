@@ -22,13 +22,19 @@ flips it on after install.
 | Tool | What it does |
 |---|---|
 | `report_list` | compact triage list over the same query grammar the HTTP collection runs (body excluded) |
-| `report_get` | one full read in the HTTP report shape; the HTTP auto-acknowledge of new reports is suppressed unless `mark_noticed` opts in |
+| `report_get` | one full read in the HTTP report shape; the HTTP auto-acknowledge of new reports (`Abilities::shouldAutoAcknowledge`) is suppressed unless `mark_noticed` opts in |
 | `report_create` | file a report through the shared store rules (a pin needs both coordinates; `location` is derived from `url`, never agent-supplied) |
 | `report_update_status` | move a report along its status lifecycle; a rejection answers with the caller role's allowed targets |
 | `comment_list` | a report's comments, oldest first, in the contract's pagination envelope |
 | `comment_create` | append a comment through the shared Actions layer |
 | `screenshot_get` | the report's screenshot inline when under ~2 MB, otherwise metadata plus the authenticated binary URL |
 | `user_list` | the compact roster agents need to resolve people (roles and initials) |
+
+Visibility inside the tools stays on the seam's predicates:
+`Abilities::isDeveloper()` gates `mark_noticed`, `Abilities::canViewMcpAuthorEmail()`
+adds the author's email to `report_get`, `Abilities::canViewMcpUserListEmail()` adds
+the email column to `user_list`, and `Abilities::canViewSystem()` decides the `system`
+key on `report_get` and `report_update_status`.
 
 ## Authentication
 

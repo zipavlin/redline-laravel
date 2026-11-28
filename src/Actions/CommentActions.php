@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Zipavlin\Redline\Enums\Feature;
-use Zipavlin\Redline\Enums\Operation;
+use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 
 /**
@@ -26,7 +27,9 @@ class CommentActions extends Action
      */
     public function list(Request $request, Report $report): array
     {
-        $this->assertAllowed($this->requestUser($request), Operation::LIST);
+        if (! Abilities::allows($this->requestUser($request), 'comment', 'list')) {
+            throw new ForbiddenAction;
+        }
 
         return $this->query($report)->get()->toArray();
     }
@@ -41,7 +44,9 @@ class CommentActions extends Action
      */
     public function page(User $user, Report $report, int $perPage, int $page): LengthAwarePaginator
     {
-        $this->assertAllowed($user, Operation::LIST);
+        if (! Abilities::allows($user, 'comment', 'list')) {
+            throw new ForbiddenAction;
+        }
 
         return $this->query($report)->orderBy('id')->paginate($perPage, page: $page);
     }
@@ -69,7 +74,10 @@ class CommentActions extends Action
     public function create(User $user, Report $report, array $payload): Comment
     {
         $this->assertFeature(Feature::COMMENTS);
-        $this->assertAllowed($user, Operation::CREATE);
+
+        if (! Abilities::allows($user, 'comment', 'create')) {
+            throw new ForbiddenAction;
+        }
 
         $validated = Validator::make($payload, self::createRules())->validate();
 
@@ -91,7 +99,10 @@ class CommentActions extends Action
      */
     public function updateBody(Report $report, Comment $comment, User $user, array $payload): Comment
     {
-        $this->assertAllowed($user, Operation::EDIT, $comment);
+        if (! Abilities::allows($user, 'comment', 'edit_body', $comment->author_id)) {
+            throw new ForbiddenAction;
+        }
+
         $this->assertRelationship($report, $comment);
 
         $validated = Validator::make($payload, ['body' => ['required', 'string']])->validate();
@@ -108,7 +119,10 @@ class CommentActions extends Action
      */
     public function delete(Report $report, Comment $comment, User $user): void
     {
-        $this->assertAllowed($user, Operation::DELETE, $comment);
+        if (! Abilities::allows($user, 'comment', 'delete', $comment->author_id)) {
+            throw new ForbiddenAction;
+        }
+
         $this->assertRelationship($report, $comment);
 
         $comment->delete();

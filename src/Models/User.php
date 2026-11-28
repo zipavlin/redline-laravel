@@ -16,6 +16,7 @@ use Zipavlin\Redline\Http\Query\IncludeField;
 use Zipavlin\Redline\Http\Query\QuerySchema;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Models\Concerns\HasQuerySchema;
+use Zipavlin\Redline\Support\Abilities;
 
 class User extends Model
 {
@@ -71,39 +72,36 @@ class User extends Model
 
     public function getIsApprovedAttribute(): bool
     {
-        return ($this->attributes['status'] ?? 'approved') === 'approved';
+        return Abilities::isApproved($this);
     }
 
     public function getIsPendingAttribute(): bool
     {
-        return ($this->attributes['status'] ?? 'approved') === 'pending';
+        return Abilities::isPending($this);
     }
 
     public function getIsDeveloperAttribute(): bool
     {
-        return in_array($this->role, [Role::DEVELOPER, Role::ADMIN], true);
+        return Abilities::isDeveloper($this);
     }
 
     public function getIsAdminAttribute(): bool
     {
-        return $this->role === Role::ADMIN;
+        return Abilities::isAdmin($this);
     }
 
     public function getIsGuestAttribute(): bool
     {
-        return $this->role === Role::GUEST;
+        return Abilities::isGuest($this);
     }
 
     /**
-     * Membership eligibility: approved and non-guest. Pending accounts cannot
-     * log in to act as members, and guests exist only to file anonymous
-     * reports. One definition for every rule that names a member candidate -
-     * write-side validation, self-removal and claim - so the rule cannot
-     * drift between the places that enforce it.
+     * Membership eligibility through the seam's predicate: approved and
+     * non-guest. The query form is scopeWhereEligibleMember().
      */
     public function getIsEligibleMemberAttribute(): bool
     {
-        return $this->isApproved && ! $this->isGuest;
+        return Abilities::isEligibleMember($this);
     }
 
     public function getInitialsAttribute(): string
@@ -193,30 +191,20 @@ class User extends Model
 
     public function can(Operation $operation, null|Report|Comment $model = null): bool
     {
-        // allow guests to create reports
-        if (config('redline.auth.guest', false) && $this->isGuest) {
-            if ($operation === Operation::CREATE) {
-                return true;
-            }
-
-            return false;
-        }
-
-        // disallow pending users
-        if (! $this->isApproved) {
-            return false;
-        }
+        // The central anonymous submitter files a report and nothing else, so
+        // a comment model must not widen its scope.
+        $resource = $model instanceof Comment && ! Abilities::isGuestSubmission($this) ? 'comment' : 'report';
 
         return match ($operation) {
-            // Body-content edits are author-only - developers/admins must NOT
-            // rewrite someone else's report/comment body.
-            Operation::EDIT => $model?->author_id === $this->id,
-            // Deletion is owner OR admin - a plain developer may not delete
-            // reports/comments they did not author.
-            Operation::DELETE => $model !== null && ($this->isAdmin || $model->author_id === $this->id),
-            // Status changes, pin moves and media attachments stay developer+ (or owner).
-            Operation::UPDATE => $this->isDeveloper || $model?->author_id === $this->id,
-            default => true,
+            Operation::LIST => Abilities::allows($this, $resource, 'list'),
+            Operation::VIEW => Abilities::allows($this, $resource, 'view'),
+            Operation::CREATE => Abilities::allows($this, $resource, 'create'),
+            Operation::EDIT => Abilities::allows($this, $resource, 'edit_body', $model?->author_id),
+            // A delete always names its row; no row, nothing to delete.
+            Operation::DELETE => $model !== null && Abilities::allows($this, $resource, 'delete', $model->author_id),
+            // A comment has no update rollup: the report write cells must never
+            // judge it through its author id.
+            Operation::UPDATE => $model instanceof Comment ? false : Abilities::allowsUpdate($this, $model?->author_id),
         };
     }
 
@@ -251,14 +239,15 @@ class User extends Model
         return new QuerySchema(
             filters: [
                 // Virtual OR box, matching the pre-grammar UserController::index() `search`.
-                // `email` is part of the OR box only for developers/admins - /user is
-                // any-authenticated (the widget member picker) and an email LIKE match is
-                // a prefix-walk oracle for a reporter, so non-developers search names only.
+                // `email` is part of the OR box only when Abilities::canViewUserEmail()
+                // allows it - /user is any-authenticated (the widget member picker) and an
+                // email LIKE match is a prefix-walk oracle for a reporter, so everyone
+                // else searches names only.
                 'search' => new FilterField(
                     operators: [QueryOperator::LIKE],
                     resolver: function (Builder $query, string $operator, mixed $value, ResourceQuery $rq): void {
                         $needle = '%'.$value.'%';
-                        $developer = $rq->user()?->isDeveloper === true;
+                        $developer = Abilities::canViewUserEmail($rq->user());
 
                         $query->where(fn (Builder $inner) => $developer
                             ? $inner->where('name', 'like', $needle)->orWhere('email', 'like', $needle)
@@ -273,7 +262,7 @@ class User extends Model
                 'email' => new FilterField(
                     operators: QueryOperator::string(),
                     column: 'email',
-                    gate: fn (?User $user) => $user?->isDeveloper === true,
+                    gate: fn (?User $user) => Abilities::canViewUserEmail($user),
                 ),
                 'role' => new FilterField(operators: [QueryOperator::EQ, QueryOperator::IN], column: 'role'),
                 'status' => new FilterField(operators: [QueryOperator::EQ, QueryOperator::IN], column: 'status'),
@@ -286,7 +275,7 @@ class User extends Model
                 // that quietly lacks the key.
                 'email' => new IncludeField(
                     column: 'email',
-                    gate: fn (?User $user) => $user?->isDeveloper === true,
+                    gate: fn (?User $user) => Abilities::canViewUserEmail($user),
                     gateErrors: true,
                 ),
                 'role' => new IncludeField(column: 'role'),

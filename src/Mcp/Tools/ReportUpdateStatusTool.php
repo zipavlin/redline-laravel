@@ -11,6 +11,7 @@ use Laravel\Mcp\Server\Tool;
 use Zipavlin\Redline\Actions\ReportActions;
 use Zipavlin\Redline\Mcp\Concerns\CanMapActionErrors;
 use Zipavlin\Redline\Mcp\Concerns\CanResolveReport;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\SystemData;
 
 /**
@@ -81,7 +82,7 @@ class ReportUpdateStatusTool extends Tool
             // members, MCP never has.
             $body = $fresh->toArray();
 
-            if (SystemData::canView($user)) {
+            if (Abilities::canViewSystem($user)) {
                 $body['system'] = SystemData::forViewer($user, $fresh->system);
             }
 
