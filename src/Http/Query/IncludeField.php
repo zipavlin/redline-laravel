@@ -47,17 +47,19 @@ final class IncludeField
      *                                              attribute-list derivation - for relations that need a nested
      *                                              eager load (e.g. `comments.user:id,name`) the generic path can't express.
      * @param  (\Closure(?User): bool)|null  $gate  whether this include is available to the current user.
-     *                                              Silently omitted (not an error) when false - e.g. `browser`
+     *                                              Silently omitted (not an error) when false - e.g. `system`
      *                                              for non-developers.
-     * @param  (\Closure(Model, array): mixed)|null  $resolver  custom value computation for the bare form,
-     *                                                          overriding the generic column/relation read -
-     *                                                          ($model, $attributes): mixed. Non-bare forms
-     *                                                          (:count/:exists) are always handled generically,
-     *                                                          even when a resolver is set.
+     * @param  (\Closure(Model, array, ?User): mixed)|null  $resolver  custom value computation for the bare form,
+     *                                                                 overriding the generic column/relation read -
+     *                                                                 ($model, $attributes, $user): mixed, where the
+     *                                                                 third argument is the authenticated viewer
+     *                                                                 (null when unauthenticated). Non-bare forms
+     *                                                                 (:count/:exists) are always handled generically,
+     *                                                                 even when a resolver is set.
      * @param  bool  $gateErrors  when true, a denied $gate is a parse error (422) rather than a silent omission.
      *                            Use for fields whose silent absence would be ambiguous/misleading (e.g. `email`,
      *                            where a reporter must be told they may not ask); leave false for fields whose
-     *                            omission is the intended behaviour (e.g. `browser` for non-developers).
+     *                            omission is the intended behaviour (e.g. `system` for non-developers).
      */
     public function __construct(
         public readonly ?string $column = null,
@@ -97,7 +99,7 @@ final class IncludeField
      * dynamic `{relation}_count`/`{relation}_exists` attribute Eloquent
      * attaches via withCount()/withExists()).
      */
-    public function value(Model $model, ?string $operator, array $requested): mixed
+    public function value(Model $model, ?string $operator, array $requested, ?User $user = null): mixed
     {
         if ($operator === 'count') {
             return (int) ($model->getAttribute("{$this->relation}_count") ?? 0);
@@ -108,7 +110,7 @@ final class IncludeField
         }
 
         if ($this->resolver) {
-            return ($this->resolver)($model, $this->attributesFor($requested));
+            return ($this->resolver)($model, $this->attributesFor($requested), $user);
         }
 
         if ($this->relation) {

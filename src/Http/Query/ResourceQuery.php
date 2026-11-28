@@ -535,7 +535,7 @@ final class ResourceQuery
                 default => $entry['target'],
             };
 
-            $value = $field->value($model, $entry['operator'], $entry['attributes']);
+            $value = $field->value($model, $entry['operator'], $entry['attributes'], $this->user());
 
             // Omit (rather than null) a *relation* with nothing to show - matches
             // how a request for a nonexistent screenshot/video/author has always

@@ -20,6 +20,7 @@ use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Models\Casts\UtcDateTime;
 use Zipavlin\Redline\Models\Concerns\HasQuerySchema;
 use Zipavlin\Redline\Support\Members;
+use Zipavlin\Redline\Support\SystemData;
 
 class Report extends Model
 {
@@ -41,12 +42,12 @@ class Report extends Model
         'body',
         'pin',
         'element',
-        'browser',
+        'system',
     ];
 
     protected $casts = [
         'pin' => 'array',
-        'browser' => 'array',
+        'system' => 'array',
         // The column holds a naive UTC wall clock; see UtcDateTime. The built-in
         // 'datetime' cast reads it in the host's app.timezone and shifts the
         // serialized instant on any non-UTC host.
@@ -68,18 +69,16 @@ class Report extends Model
     }
 
     /**
-     * Serialize without `browser.user_agent`: the include-gate `browser` resolver
-     * strips it on the grammar path, but a raw model serialization (the mutation
-     * responses in ReportController) never goes through that resolver, so the
-     * privacy rule is enforced at the serialization boundary as well.
+     * Serialize without `system`: the developer-gated include path is the only
+     * read surface for it (see querySchema()), so a raw model serialization -
+     * the mutation responses in ReportController - emits nothing. Fail-closed:
+     * a surface that forgets to fetch system shows no system data at all.
      */
     public function toArray(): array
     {
         $array = parent::toArray();
 
-        if (isset($array['browser']['user_agent'])) {
-            unset($array['browser']['user_agent']);
-        }
+        unset($array['system']);
 
         return $array;
     }
@@ -342,18 +341,12 @@ class Report extends Model
                 'location' => new IncludeField(column: 'location'),
                 // Developer-only, and user_agent is always stripped regardless of
                 // what was asked for - a privacy rule independent of include[].
-                'browser' => new IncludeField(
-                    gate: fn (?User $user) => $user?->isDeveloper === true,
-                    resolver: function (Report $report): ?array {
-                        if (! $report->browser) {
-                            return null;
-                        }
-
-                        $browser = $report->browser;
-                        unset($browser['user_agent']);
-
-                        return $browser;
-                    },
+                // All the rules live in SystemData, the gate included: one copy
+                // of the role decision, here and in the write responses, so the
+                // two cannot drift apart.
+                'system' => new IncludeField(
+                    gate: fn (?User $user) => SystemData::canView($user),
+                    resolver: fn (Report $report, array $attributes, ?User $user): ?array => SystemData::forViewer($user, $report->system),
                 ),
                 'author' => new IncludeField(
                     relation: 'author',

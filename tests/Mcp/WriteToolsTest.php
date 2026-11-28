@@ -112,6 +112,18 @@ it('report_create schema no longer advertises a location input', function () {
         ->and(array_keys($properties))->toContain('url', 'body', 'priority', 'pin', 'element');
 });
 
+it('report_create does not accept a system argument', function () {
+    $user = makeMcpCallerUser('developer');
+
+    $payload = mcpToolPayload(mcpToolRun(ReportCreateTool::class, [
+        'url' => 'https://x.test/settings',
+        'body' => 'b',
+        'system' => ['browser' => ['name' => 'Chrome', 'user_agent' => 'UA-FROM-MCP']],
+    ], $user));
+
+    expect(app(Report::class)->find($payload['id'])->system)->toBeNull();
+});
+
 it('report_create rejects the over-limit url', function () {
     $user = makeMcpCallerUser('developer');
 
@@ -236,6 +248,26 @@ it('report_update_status returns the updated report row', function () {
 
     expect($payload['status'])->toBe('progress')
         ->and(app(Report::class)->find($report->id)->status)->toBe('progress');
+});
+
+it('report_update_status carries system through the projection like HTTP', function () {
+    $developer = makeMcpCallerUser('developer');
+    $system = ['browser' => ['name' => 'Chrome', 'user_agent' => 'UA-STRING-THAT-MUST-NOT-LEAK']];
+    $developerReport = createMcpReport(null, ['status' => 'noticed', 'system' => $system]);
+    $reporter = makeMcpCallerUser('reporter');
+    $reporterReport = createMcpReport($reporter, ['status' => 'noticed', 'system' => $system]);
+
+    $developerPayload = mcpToolPayload(mcpToolRun(ReportUpdateStatusTool::class, [
+        'report' => $developerReport->id, 'status' => 'progress',
+    ], $developer));
+    $reporterPayload = mcpToolPayload(mcpToolRun(ReportUpdateStatusTool::class, [
+        'report' => $reporterReport->id, 'status' => 'progress',
+    ], $reporter));
+
+    expect($developerPayload['system']['browser']['name'])->toBe('Chrome')
+        ->and($developerPayload['system']['browser'])->not->toHaveKey('user_agent')
+        ->and(json_encode($developerPayload))->not->toContain('UA-STRING-THAT-MUST-NOT-LEAK')
+        ->and($reporterPayload)->not->toHaveKey('system');
 });
 
 it('report_update_status validates an unknown status value as 422-like', function () {

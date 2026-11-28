@@ -10,7 +10,9 @@ use Zipavlin\Redline\Enums\Status;
 use Zipavlin\Redline\Http\Query\QuerySchema;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 use Zipavlin\Redline\Models\Report;
+use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Members;
+use Zipavlin\Redline\Support\SystemData;
 
 /**
  * @see QuerySchema   the query grammar wire format (filter[]/include[]/sort[]/
@@ -72,7 +74,7 @@ class ReportController extends Controller
     {
         $report = $this->actions->create($this->authUser($request), $request->all());
 
-        return response()->json($report->toArray(), 201);
+        return response()->json($this->serializedReport($report, $this->authUser($request)), 201);
     }
 
     /**
@@ -84,7 +86,7 @@ class ReportController extends Controller
     {
         $report = $this->actions->updateBody($report, $this->authUser($request), $request->all());
 
-        return response()->json($report->toArray());
+        return response()->json($this->serializedReport($report, $this->authUser($request)));
     }
 
     /**
@@ -94,7 +96,7 @@ class ReportController extends Controller
     {
         $report = $this->actions->updatePin($report, $this->authUser($request), $request);
 
-        return response()->json($report->toArray());
+        return response()->json($this->serializedReport($report, $this->authUser($request)));
     }
 
     /**
@@ -104,7 +106,7 @@ class ReportController extends Controller
     {
         $fresh = $this->actions->updateStatus($report, $this->authUser($request), $request->input('status'));
 
-        return response()->json($fresh->toArray() + [
+        return response()->json($this->serializedReport($fresh, $this->authUser($request)) + [
             'members' => Members::forReport($fresh),
         ]);
     }
@@ -116,7 +118,7 @@ class ReportController extends Controller
     {
         $report = $this->actions->updatePriority($report, $this->authUser($request), $request);
 
-        return response()->json($report->toArray());
+        return response()->json($this->serializedReport($report, $this->authUser($request)));
     }
 
     /**
@@ -126,7 +128,7 @@ class ReportController extends Controller
     {
         $report = $this->actions->updateDueAt($report, $this->authUser($request), $request);
 
-        return response()->json($report->toArray());
+        return response()->json($this->serializedReport($report, $this->authUser($request)));
     }
 
     /**
@@ -137,5 +139,22 @@ class ReportController extends Controller
         $this->actions->delete($report, $this->authUser($request));
 
         return response()->noContent();
+    }
+
+    /**
+     * One write response: the model's serialization (toArray() never emits
+     * system), plus `system` through the single projection - a developer
+     * caller always carries the key, null when there is no data; any other
+     * caller gets no system key at all.
+     */
+    private function serializedReport(Report $report, ?User $user): array
+    {
+        $body = $report->toArray();
+
+        if (SystemData::canView($user)) {
+            $body['system'] = SystemData::forViewer($user, $report->system);
+        }
+
+        return $body;
     }
 }

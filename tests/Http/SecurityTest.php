@@ -13,10 +13,10 @@ beforeEach(function () {
 });
 
 // ---------------------------------------------------------------------------
-// S1 - the email-verify link must be a valid signed URL
+// the email-verify link must be a valid signed URL
 // ---------------------------------------------------------------------------
 
-it('S1: rejects the verify endpoint without a valid signature (422 JSON for API clients)', function () {
+it('rejects the verify endpoint without a valid signature (422 JSON for API clients)', function () {
     $this->app->singleton(AuthProvider::class, DomainAuthProvider::class);
     config(['redline.auth.domains' => 'example.com']);
 
@@ -32,7 +32,7 @@ it('S1: rejects the verify endpoint without a valid signature (422 JSON for API 
         ->assertJson(['errors' => ['Invalid or expired verification link.'], 'pending' => false]);
 });
 
-it('S1: accepts the verify endpoint with a valid signed URL and approves the account', function () {
+it('accepts the verify endpoint with a valid signed URL and approves the account', function () {
     $this->app->singleton(AuthProvider::class, DomainAuthProvider::class);
     config(['redline.auth.domains' => 'example.com']);
 
@@ -48,7 +48,7 @@ it('S1: accepts the verify endpoint with a valid signed URL and approves the acc
     expect(app(User::class)->where('email', 'p@example.com')->first()->status)->toBe('approved');
 });
 
-it('S1: shows the success HTML page to a browser with a valid signed URL', function () {
+it('shows the success HTML page to a browser with a valid signed URL', function () {
     $this->app->singleton(AuthProvider::class, DomainAuthProvider::class);
     config(['redline.auth.domains' => 'example.com']);
 
@@ -68,7 +68,7 @@ it('S1: shows the success HTML page to a browser with a valid signed URL', funct
     expect(app(User::class)->where('email', 'p@example.com')->first()->status)->toBe('approved');
 });
 
-it('S1: shows the invalid-link HTML page to a browser without a signature', function () {
+it('shows the invalid-link HTML page to a browser without a signature', function () {
     $this->app->singleton(AuthProvider::class, DomainAuthProvider::class);
     config(['redline.auth.domains' => 'example.com']);
 
@@ -79,10 +79,10 @@ it('S1: shows the invalid-link HTML page to a browser without a signature', func
 });
 
 // ---------------------------------------------------------------------------
-// S2 - stored XSS: rich-text bodies are sanitized server-side on write
+// stored XSS: rich-text bodies are sanitized server-side on write
 // ---------------------------------------------------------------------------
 
-it('S2: strips scripts and event handlers from report bodies', function () {
+it('strips scripts and event handlers from report bodies', function () {
     $body = $this->postJson('/redline/api/report', makeReportData([
         'body' => '<p>hi</p><script>alert(1)</script><img src=x onerror=alert(1)>',
     ]), authHeaders('reporter'))->assertStatus(201)->json();
@@ -94,7 +94,7 @@ it('S2: strips scripts and event handlers from report bodies', function () {
         ->toContain('<p>hi</p>');
 });
 
-it('S2: strips scripts from comment bodies', function () {
+it('strips scripts from comment bodies', function () {
     $report = $this->postJson('/redline/api/report', makeReportData(), authHeaders('developer'))
         ->assertStatus(201)->json();
 
@@ -105,7 +105,7 @@ it('S2: strips scripts from comment bodies', function () {
     expect($comment['body'])->not->toContain('<script');
 });
 
-it('S2: preserves a TipTap mention span and its data-id on write', function () {
+it('preserves a TipTap mention span and its data-id on write', function () {
     $mention = '<p>Ping <span data-type="mention" class="mention" data-id="user-42" '
         .'data-label="Jane Doe" data-mention-suggestion-char="@">@Jane Doe</span></p>';
 
@@ -121,7 +121,7 @@ it('S2: preserves a TipTap mention span and its data-id on write', function () {
         ->toContain('@Jane Doe');
 });
 
-it('S2: strips event handlers, styles and scripts from a forged mention span', function () {
+it('strips event handlers, styles and scripts from a forged mention span', function () {
     $forged = '<p><span data-type="mention" data-id="x" data-evil="1" onclick="alert(1)" style="color:red">'
         .'<script>alert(2)</script>@Eve</span></p>';
 
@@ -136,7 +136,7 @@ it('S2: strips event handlers, styles and scripts from a forged mention span', f
         ->toContain('@Eve');
 });
 
-it('S2: strips styles, iframes and javascript urls from report bodies', function () {
+it('strips styles, iframes and javascript urls from report bodies', function () {
     $body = $this->postJson('/redline/api/report', makeReportData([
         'body' => '<p style="color:red">styled</p><iframe src="https://evil.example"></iframe>'
             .'<p><a href="javascript:alert(1)">click</a></p>',
@@ -150,7 +150,7 @@ it('S2: strips styles, iframes and javascript urls from report bodies', function
         ->toContain('click');
 });
 
-it('S2: strips forged attributes from a highlight blockquote', function () {
+it('strips forged attributes from a highlight blockquote', function () {
     $forged = '<blockquote data-redline-highlight data-occurrence="2" class="fake" '
         .'onclick="alert(1)" style="color:red" data-selector="evil">quoted</blockquote>';
 
@@ -169,10 +169,10 @@ it('S2: strips forged attributes from a highlight blockquote', function () {
 });
 
 // ---------------------------------------------------------------------------
-// S4 - auth endpoints are rate-limited
+// auth endpoints are rate-limited
 // ---------------------------------------------------------------------------
 
-it('S4: throttles repeated login attempts with 429', function () {
+it('throttles repeated login attempts with 429', function () {
     $last = null;
     for ($i = 0; $i < 12; $i++) {
         $last = $this->postJson('/redline/api/auth/login', [
@@ -184,10 +184,10 @@ it('S4: throttles repeated login attempts with 429', function () {
 });
 
 // ---------------------------------------------------------------------------
-// S6 - token revocation via token_version
+// token revocation via token_version
 // ---------------------------------------------------------------------------
 
-it('S6: rejects a token after the user logs out', function () {
+it('rejects a token after the user logs out', function () {
     $user = makeUser('developer');
     $headers = ['Authorization' => 'Bearer '.makeAuthToken($user)];
 
@@ -197,7 +197,7 @@ it('S6: rejects a token after the user logs out', function () {
         ->assertJson(['error' => 'unauthenticated']);
 });
 
-it('S6: rejects a token after an admin resets the password', function () {
+it('rejects a token after an admin resets the password', function () {
     $admin = ['Authorization' => 'Bearer '.makeAuthToken(makeUser('admin'))];
     $victim = makeUser('reporter');
     $victimHeaders = ['Authorization' => 'Bearer '.makeAuthToken($victim)];
@@ -210,10 +210,10 @@ it('S6: rejects a token after an admin resets the password', function () {
 });
 
 // ---------------------------------------------------------------------------
-// S12 - a pending account is rejected at the middleware, not per-endpoint
+// a pending account is rejected at the middleware, not per-endpoint
 // ---------------------------------------------------------------------------
 
-it('S12: rejects a pending admin token on every protected endpoint', function () {
+it('rejects a pending admin token on every protected endpoint', function () {
     $pendingAdmin = app(User::class)->create([
         'name' => 'Pending Admin', 'email' => 'pending-admin@example.com',
         'role' => 'admin', 'status' => 'pending',
@@ -239,7 +239,7 @@ it('S12: rejects a pending admin token on every protected endpoint', function ()
         ->and(app(User::class)->find($pendingAdmin->id)->status)->toBe('pending');
 });
 
-it('S12: revokes the outstanding token when a user is moved back to pending', function () {
+it('revokes the outstanding token when a user is moved back to pending', function () {
     $adminHeaders = ['Authorization' => 'Bearer '.makeAuthToken(makeUser('admin'))];
     $victim = makeUser('reporter');
     $victimHeaders = ['Authorization' => 'Bearer '.makeAuthToken($victim)];
@@ -255,7 +255,7 @@ it('S12: revokes the outstanding token when a user is moved back to pending', fu
         ->assertJson(['error' => 'unauthenticated']);
 });
 
-it('S12: keeps token_version when pending is written to an already-pending user', function () {
+it('keeps token_version when pending is written to an already-pending user', function () {
     $adminHeaders = ['Authorization' => 'Bearer '.makeAuthToken(makeUser('admin'))];
     $pending = app(User::class)->create([
         'name' => 'Already Pending', 'email' => 'already-pending@example.com',
@@ -269,10 +269,10 @@ it('S12: keeps token_version when pending is written to an already-pending user'
 });
 
 // ---------------------------------------------------------------------------
-// S7 - the ?token= query fallback is not accepted
+// the ?token= query fallback is not accepted
 // ---------------------------------------------------------------------------
 
-it('S7: ignores a token supplied via the query string', function () {
+it('ignores a token supplied via the query string', function () {
     $token = makeAuthToken(makeUser('developer'));
 
     // A query-string token counts as NO credentials: the token is simply not
@@ -282,10 +282,10 @@ it('S7: ignores a token supplied via the query string', function () {
 });
 
 // ---------------------------------------------------------------------------
-// S10 - refresh reads `remember` from the verified payload only
+// refresh reads `remember` from the verified payload only
 // ---------------------------------------------------------------------------
 
-it('S10: refresh does not extend token lifetime from an unverified claim', function () {
+it('refresh does not extend token lifetime from an unverified claim', function () {
     $headers = ['Authorization' => 'Bearer '.makeAuthToken(makeUser('developer'))];
 
     $response = $this->getJson('/redline/api/auth/refresh', $headers)->assertStatus(200);
@@ -306,10 +306,10 @@ it('S10: refresh does not extend token lifetime from an unverified claim', funct
 });
 
 // ---------------------------------------------------------------------------
-// S9 - the last remaining admin cannot be removed
+// the last remaining admin cannot be removed
 // ---------------------------------------------------------------------------
 
-it('S9: refuses to delete the last remaining admin', function () {
+it('refuses to delete the last remaining admin', function () {
     $admin = makeUser('admin');
     $headers = ['Authorization' => 'Bearer '.makeAuthToken($admin)];
 
@@ -317,10 +317,10 @@ it('S9: refuses to delete the last remaining admin', function () {
 });
 
 // ---------------------------------------------------------------------------
-// S11 - media paths/ids are server-generated (no client-controlled traversal)
+// media paths/ids are server-generated (no client-controlled traversal)
 // ---------------------------------------------------------------------------
 
-it('S11: ignores client-supplied id/path when storing a screenshot', function () {
+it('ignores client-supplied id/path when storing a screenshot', function () {
     $headers = authHeaders('developer');
     $report = $this->postJson('/redline/api/report', makeReportData(), $headers)->assertStatus(201)->json();
 

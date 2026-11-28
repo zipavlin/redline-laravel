@@ -281,7 +281,7 @@ class User extends Model
             sortable: ['name', 'created_at', 'reports_count', 'comments_count'],
             includable: [
                 'name' => new IncludeField(column: 'name'),
-                // Developer-only, and a denial is a 422 - unlike `browser`'s silent
+                // Developer-only, and a denial is a 422 - unlike `system`'s silent
                 // omission, a reporter asking for `email` must be told, not handed a row
                 // that quietly lacks the key.
                 'email' => new IncludeField(

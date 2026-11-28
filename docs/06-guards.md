@@ -16,7 +16,7 @@ Part of the package is registered unconditionally; the guard only governs the re
 
 | Capability | Always registered? | Gated by |
 |---|---|---|
-| `vendor:publish` tags (`redline-assets`, `redline-config`, `redline-mail-views`) | Yes | - |
+| `vendor:publish` tags (`redline-assets`, `redline-config`, `redline-script`, `redline-mail-views`) | Yes | - |
 | Artisan commands (`redline:install`, `redline:update`, `redline:user`, `redline:remove`) | Yes (console) | - |
 | Dashboard SPA at `/{redline.path}` (default `/redline`) | No | `isActive` **and** request path starts with `redline.path` **and** storage is local |
 | API routes at `/{redline.path}/api/...` | No | `shouldServeRoutes()` - for guards that keep the default this is just `isActive` - **and** storage is local |
@@ -68,7 +68,7 @@ FQCN: `Zipavlin\Redline\Providers\Guard\LaravelGuardProvider`.
 
 - **Activation:** `Auth::guard()->check()` - active only when the host application's Laravel user is logged in. Pair it with [`LaravelAuthProvider`](05-authentication.md#laravelauthprovider).
 - **Env knobs:** none beyond `REDLINE_GUARD_PROVIDER`.
-- **Deferred boot (`shouldLoadMiddleware()`):** boot runs before any middleware, so the session does not exist yet and `isActive()` cannot be evaluated. This guard overrides `shouldLoadMiddleware()` AND `shouldServeRoutes()` to return `true` (the latter's per-request check runs before the session stack too, so it also cannot consult the session), so the package always wires up and serves its routes and middleware; the real decision is made **per request** in `isActive()`.
+- **Boot-time wiring (`shouldLoadMiddleware()`):** boot runs before any middleware, so the session does not exist yet and `isActive()` cannot be evaluated. This guard overrides `shouldLoadMiddleware()` AND `shouldServeRoutes()` to return `true` (the latter's per-request check runs before the session stack too, so it also cannot consult the session), so the package always wires up and serves its routes and middleware; the real decision is made **per request** in `isActive()`.
 - **Per-request enforcement:** `ShowRedlineWidget` re-checks `shouldShowWidget()` (so no widget injection for logged-out visitors) and the dashboard catch-all in `routes/web.php` aborts with **403** unless `shouldShowDashboard()` holds. The dashboard route therefore carries `EncryptCookies` + `StartSession` middleware so the session is available for the re-check.
 - **API routes stay JWT-only:** the guard does not gate `/api/*` per request - `RedlineApiAuth` is unchanged, so a valid redline JWT keeps working even if the host session has ended.
 - **Intended use:** private staging/preview environments where every tester already has a host-app login and no separate Redline identity is wanted.

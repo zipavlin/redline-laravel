@@ -107,14 +107,25 @@ it('casts json columns on report', function () {
         'location' => '/',
         'status' => 'new',
         'pin' => ['x_percent' => 50.0, 'y_percent' => 50.0],
-        'browser' => ['browser_name' => 'Chrome'],
+        'system' => ['browser' => ['name' => 'Chrome']],
     ]);
 
     $fresh = Report::on('redline')->find($report->id);
 
     expect($fresh->pin)->toBeArray()
         ->and((float) $fresh->pin['x_percent'])->toBe(50.0)
-        ->and($fresh->browser['browser_name'])->toBe('Chrome');
+        ->and($fresh->system['browser']['name'])->toBe('Chrome');
+});
+
+it('never emits system from a report serialization', function () {
+    $report = Report::on('redline')->create([
+        'url' => 'https://example.com',
+        'location' => '/',
+        'status' => 'new',
+        'system' => ['browser' => ['name' => 'Chrome']],
+    ]);
+
+    expect($report->toArray())->not->toHaveKey('system');
 });
 
 it('report belongs to author', function () {

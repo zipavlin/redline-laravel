@@ -34,7 +34,7 @@ Every key in `config/redline.php` and the env var that backs it:
 | `REDLINE_AUTH_GUEST_ORIGINS` | *(none)* | Comma-separated widget origins allowed to submit guest reports. When set, an anonymous `POST /redline/api/report` must present a matching `Origin` (or `Referer`) header or the request's own scheme+host. |
 | `REDLINE_AUTH_GUEST_THROTTLE` | `20` | Per-minute per-IP rate limit for guest report submissions (backs the `redline-guest` limiter). |
 | `REDLINE_ALLOWED_ORIGINS` | *(none)* | Escape hatch for cookie-mutation `Origin` checks behind reverse proxies: comma-separated extra origins accepted when the request's scheme+host differs from the browser-visible origin. |
-| `REDLINE_FEATURES` | *(none)* | Comma-separated features to enable. Every feature is **off** until it is listed. Accepted values are exactly `screenshots, videos, files, comments, mcp, walkthrough` - see [Feature flags](#feature-flags). |
+| `REDLINE_FEATURES` | *(none)* | Comma-separated features to enable. Every feature is **off** until it is listed. Accepted values are exactly `screenshots, videos, files, comments, mcp, walkthrough, diagnostics` - see [Feature flags](#feature-flags). |
 
 Two auth-cookie keys have no env backing and can only be changed by editing the published config: `auth.cookie.name` (default `redline_token`) and the CSRF pair `auth.csrf_cookie` / `auth.csrf_header` (defaults `redline_csrf` / `X-Redline-CSRF`).
 
@@ -63,6 +63,83 @@ These knobs are read directly via `env()` in package code and **never appear in 
 ```
 
 An explicit `per_page` is unaffected: it is still honored and capped at 100. See the [Resources chapter](07-resources.md) for the full query grammar.
+
+## Report system data
+
+Reports carry a `system` map of named sections instead of a single `browser`
+value: the widget contributes `browser` and `os`, the backend derives a
+`server` section itself, and a host may contribute additional named sections
+with the report payload. The map is developer-only on read and
+`browser.user_agent` is stripped for every role, including developers; a
+reporter's response carries no `system` key at all. With the `diagnostics`
+feature on, the widget also contributes `console` and `network` (see
+[Runtime diagnostics](#runtime-diagnostics)). The wire shape is in the
+[Resources chapter](07-resources.md).
+
+The `server` section is derived from `config('app.url')`, **not** from the
+incoming request: it is written only when the report's `url` names the same
+host as `app.url` (ports ignored) and that url resolves to a real,
+non-fallback GET route with a controller action. This is a documented trade,
+not a bug: **a host behind a reverse proxy whose public page host differs
+from `app.url` gets no `server` section on any report filed from that
+host.** Align `app.url` with the public host if you want the section.
+Reports naming an unresolvable page - a 404, a fallback route, a closure
+action, a method mismatch - simply omit the section too.
+
+### Runtime diagnostics
+
+The `diagnostics` feature makes the widget capture page failures and attach
+them to the report's `system` map: console errors and failed requests are
+recorded on the page and sent with the report as the `console` and `network`
+sections. It is **off** until `diagnostics` is listed in `REDLINE_FEATURES`;
+while it is off, Redline leaves the page's console and network calls alone.
+`system` is returned to developers only, never to reporters, so the captured
+data is developer-only with the same limit as the rest of the map.
+
+The backend also renders `data-redline-capture` on the widget's production
+script tag while the feature is on, so the widget can start recording when the
+script evaluates rather than after bootstrap resolves.
+
+To turn it off, remove `diagnostics` from `REDLINE_FEATURES` - or run
+`php artisan redline:enable --disable=diagnostics` - and reload the config.
+
+## Frontend script slot
+
+A host that wants to ship its own JavaScript with the widget can publish the
+`redline::script` view:
+
+```
+php artisan vendor:publish --tag=redline-script
+```
+
+`php artisan redline:install` offers the same publication. The stub is written to
+`resources/views/vendor/redline/script.blade.php` and rendered after the
+`<redline-widget>` element and before the widget bundle, on every page the widget
+is injected into. Nothing renders until it is published, so an unpublished host
+gets no inline script and a strict CSP logs no violation.
+
+The slot runs **before** the widget bundle, so register from the `redline-ready`
+event rather than calling `window.Redline` directly:
+
+```blade
+<script @if ($nonce) nonce="{{ $nonce }}" @endif>
+    addEventListener('redline-ready', (event) => event.detail.onSystemData((element) => {
+        return { my_section: 'value' };
+    }), { once: true });
+</script>
+```
+
+The callback runs each time someone opens the report composer, with the selected
+page element (or `null`), and returns named sections that are merged into the
+report's `system` map. The file is executable by design - treat it as code and
+never feed it user input. Code that runs after the widget bundle can call
+`window.Redline.onSystemData(fn)` directly instead.
+
+For CSP-constrained hosts, call Laravel's `Vite::useCspNonce()` as usual: the
+nonce is put on the widget's script tags (development and production) and passed
+to the slot as `$nonce`. When there is no nonce, no `nonce` attribute is rendered.
+Generate the nonce per request in the host's middleware - a fixed, reused nonce
+is copyable and defeats the policy.
 
 ## Cookies & CSRF
 
@@ -98,7 +175,7 @@ Two more serve the MCP endpoint, in pinned order, per [MCP Server](12-mcp.md):
 
 `REDLINE_FEATURES` is a comma-separated, additive list: a feature is **off** unless its value appears. A fresh install therefore enables nothing until `redline:install`, `redline:enable` or a hand edit of `.env` lists some.
 
-Accepted values - exactly these six:
+Accepted values - exactly these seven:
 
 - `screenshots`
 - `videos`
@@ -106,6 +183,7 @@ Accepted values - exactly these six:
 - `comments`
 - `mcp` (an MCP server at `/{REDLINE_PATH}/api/mcp` - see [MCP Server](12-mcp.md))
 - `walkthrough` (the widget may run a first-run product walkthrough for authenticated users)
+- `diagnostics` (console errors and failed requests captured from the page and attached to reports - see [Runtime diagnostics](#runtime-diagnostics))
 
 An unknown value is a config error (`Unknown Redline feature(s): …`) thrown at boot and wherever the list is read - it is never silently dropped.
 

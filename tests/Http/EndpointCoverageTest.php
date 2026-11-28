@@ -89,20 +89,20 @@ it('report show auto-transitions new -> noticed for a developer', function () {
     expect(app(Report::class)->find($report['id'])->status)->toBe('noticed');
 });
 
-it('report show exposes browser (without user_agent) to developers only, when asked for via include[]', function () {
+it('report show exposes system (without browser.user_agent) to developers only, when asked for via include[]', function () {
     $reporter = makeUser('reporter');
-    $report = makeReport($reporter, ['browser' => ['browser_name' => 'Chrome', 'user_agent' => 'secret-ua']]);
+    $report = makeReport($reporter, ['system' => ['browser' => ['name' => 'Chrome', 'user_agent' => 'secret-ua']]]);
 
-    $dev = $this->getJson("/redline/api/report/{$report['id']}?include[]=browser", authHeaders('developer'))
+    $dev = $this->getJson("/redline/api/report/{$report['id']}?include[]=system", authHeaders('developer'))
         ->assertStatus(200)->json();
-    expect($dev)->toHaveKey('browser')
-        ->and($dev['browser'])->not->toHaveKey('user_agent');
+    expect($dev)->toHaveKey('system')
+        ->and($dev['system']['browser'])->not->toHaveKey('user_agent');
 
-    // A reporter viewing their own report gets the curated shape (no browser) even
-    // though they asked for it - `browser` is role-gated, not just include-gated.
+    // A reporter viewing their own report gets the curated shape (no system) even
+    // though they asked for it - `system` is role-gated, not just include-gated.
     $ownerToken = ['Authorization' => 'Bearer '.makeAuthToken($reporter)];
-    $owner = $this->getJson("/redline/api/report/{$report['id']}?include[]=browser", $ownerToken)->assertStatus(200)->json();
-    expect($owner)->not->toHaveKey('browser');
+    $owner = $this->getJson("/redline/api/report/{$report['id']}?include[]=system", $ownerToken)->assertStatus(200)->json();
+    expect($owner)->not->toHaveKey('system');
 });
 
 it('report show skips the auto acknowledge silently for a non developer caller', function () {

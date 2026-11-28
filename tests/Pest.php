@@ -31,12 +31,14 @@ function makeReportData(array $overrides = []): array
         'location' => '/dashboard',
         'body' => 'Something is broken here.',
         'pin' => ['x' => 34.5, 'y' => 62.1, 'scroll_x' => 0, 'scroll_y' => 0],
-        'browser' => [
-            'browser_name' => 'Chrome',
-            'browser_version' => '121.0',
-            'os' => 'macOS',
-            'viewport_width' => 1440,
-            'viewport_height' => 900,
+        'system' => [
+            'browser' => [
+                'name' => 'Chrome',
+                'version' => '121.0',
+                'viewport_width' => 1440,
+                'viewport_height' => 900,
+            ],
+            'os' => ['name' => 'macOS'],
         ],
     ], $overrides);
 }

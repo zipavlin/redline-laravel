@@ -444,12 +444,9 @@ class InstallCommand extends Command
     }
 
     /**
-     * Handles the publication of configuration and assets for the Redline package.
-     *
-     * Prompts the user to confirm publishing of the Redline configuration file and assets.
-     * - If the user chooses to publish the configuration file (`redline.php`), it is saved
-     *   in the configuration directory unless it already exists and the user declines to overwrite it.
-     * - If the user agrees, Redline assets are published to the `public/vendor/redline/` directory.
+     * Publishes the config, the frontend script slot and the assets, asking
+     * before each. The `redline::script` slot is a stub that renders only once
+     * it has been published.
      */
     private function handleAssetsAndConfig(): void
     {
@@ -462,6 +459,10 @@ class InstallCommand extends Command
                     '--force' => $configExists,
                 ]);
             }
+        }
+
+        if ($this->confirm('Publish the redline::script view? This is not needed - you can register callbacks from your own script')) {
+            $this->call('vendor:publish', ['--tag' => 'redline-script', '--force' => false]);
         }
 
         if ($this->confirm('Publish Redline assets to public/vendor/redline/?', true)) {

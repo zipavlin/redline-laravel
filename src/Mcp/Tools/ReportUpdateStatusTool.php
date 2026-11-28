@@ -11,6 +11,7 @@ use Laravel\Mcp\Server\Tool;
 use Zipavlin\Redline\Actions\ReportActions;
 use Zipavlin\Redline\Mcp\Concerns\CanMapActionErrors;
 use Zipavlin\Redline\Mcp\Concerns\CanResolveReport;
+use Zipavlin\Redline\Support\SystemData;
 
 /**
  * `report_update_status` - move a report along the status lifecycle through
@@ -71,8 +72,20 @@ class ReportUpdateStatusTool extends Tool
             return Response::error($exception->getMessage());
         }
 
-        return $this->mapFailures(fn (): Response => Response::json(
-            $this->actions->updateStatus($report, $user, $mcp->get('status'))->toArray()
-        ));
+        return $this->mapFailures(function () use ($user, $mcp, $report): Response {
+            $fresh = $this->actions->updateStatus($report, $user, $mcp->get('status'));
+
+            // Same `system` projection as HTTP PATCH /report/{id}/status: the
+            // key appears only for a viewer, so the two surfaces cannot drift
+            // apart. The rest of the body differs by design: HTTP also carries
+            // members, MCP never has.
+            $body = $fresh->toArray();
+
+            if (SystemData::canView($user)) {
+                $body['system'] = SystemData::forViewer($user, $fresh->system);
+            }
+
+            return Response::json($body);
+        });
     }
 }

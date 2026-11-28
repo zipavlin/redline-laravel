@@ -121,18 +121,18 @@ it('shapes rows by include[] - base fields plus only what was asked for', functi
         ->and($body[0])->not->toHaveKey('location');
 });
 
-it('gates browser on include[browser] by role - developers get it, reporters get silent omission', function () {
-    storeReport(['location' => '/page', 'browser' => ['user_agent' => 'ua', 'name' => 'Firefox']]);
+it('gates system on include[system] by role - developers get it, reporters get silent omission', function () {
+    storeReport(['location' => '/page', 'system' => ['browser' => ['user_agent' => 'ua', 'name' => 'Firefox']]]);
 
-    $dev = $this->getJson('/redline/api/report?filter[location]=/page&include[]=browser', authHeaders('developer'))
+    $dev = $this->getJson('/redline/api/report?filter[location]=/page&include[]=system', authHeaders('developer'))
         ->assertStatus(200)
         ->json('data');
-    $reporter = $this->getJson('/redline/api/report?filter[location]=/page&include[]=browser', authHeaders('reporter'))
+    $reporter = $this->getJson('/redline/api/report?filter[location]=/page&include[]=system', authHeaders('reporter'))
         ->assertStatus(200)
         ->json('data');
 
-    expect($dev[0]['browser'])->toBe(['name' => 'Firefox'])
-        ->and($reporter[0])->not->toHaveKey('browser');
+    expect($dev[0]['system'])->toBe(['browser' => ['name' => 'Firefox']])
+        ->and($reporter[0])->not->toHaveKey('system');
 });
 
 it('excludes resolved reports when filter[status]=unresolved', function () {

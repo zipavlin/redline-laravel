@@ -14,7 +14,8 @@ use Zipavlin\Redline\Support\ComposerScripts;
  * redline:install walks the user through interactive setup. In testbench there
  * is no .env and no published config, so every run follows the same skeleton:
  * storage backend, auth provider, guard provider, features (empty), email setup
- * (declined), asset publishing (declined), then the first-admin-user decision.
+ * (declined), config/script/asset publishing (declined), then the first-admin-user
+ * decision.
  */
 afterEach(function () {
     // The install command publishes config/redline.php unconditionally when the
@@ -125,6 +126,7 @@ it('accepts an empty features answer ("disable none") and completes the install'
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Redline installed successfully!')
@@ -140,6 +142,7 @@ it('writes REDLINE_FEATURES when features are selected during install', function
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', 'screenshots,comments')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('REDLINE_FEATURES=screenshots,comments')
@@ -156,7 +159,8 @@ it('writes REDLINE_FEATURES when features are selected during install', function
  */
 it('mcp selection prints the token + endpoint hints during install', function () {
     // config-only: putenv() here would leak APP_URL process-wide and flake
-    // later browser-URL assertions in randomized order (SecurityTest S1).
+    // later browser-URL assertions in randomized order (the SecurityTest
+    // verify-link tests).
     fakeInstallCommand();
     config(['app.url' => 'https://staging.example.com']);
 
@@ -166,6 +170,7 @@ it('mcp selection prints the token + endpoint hints during install', function ()
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', 'mcp')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('redline:mcp')
@@ -183,6 +188,7 @@ it('an install without mcp stays quiet about tokens and endpoints', function () 
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', 'screenshots')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->doesntExpectOutputToContain('redline:mcp')
@@ -200,6 +206,7 @@ it('skips creating a user when LaravelAuthProvider is selected during install', 
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsOutputToContain('provisioned automatically on first host-application login')
         ->doesntExpectOutputToContain('Would you like to create the first admin user?')
@@ -223,6 +230,7 @@ it('writes the SMTP mailer values when the no-DNS SMTP option is chosen', functi
         ->expectsQuestion('From address (the inbox that receives the sender-verification link)', 'staging@example.com')
         ->expectsQuestion('From name', 'Redline')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Set MAIL_FROM_ADDRESS')
@@ -252,6 +260,7 @@ it('installs resend/resend-php and writes the API key when Resend is chosen', fu
         ->expectsQuestion('How would you like to set up email?', 'Resend (API) - requires verifying a sending domain (DNS)')
         ->expectsQuestion('Resend API key (re_… - create one at https://resend.com/api-keys)', 're_abc123')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->assertExitCode(0);
@@ -273,6 +282,7 @@ it('warns that a sending domain must be DNS-verified before the user commits to 
         ->expectsQuestion('How would you like to set up email?', 'Resend (API) - requires verifying a sending domain (DNS)')
         ->expectsQuestion('Resend API key (re_… - create one at https://resend.com/api-keys)', 're_abc123')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('requires a sending domain verified via DNS')
@@ -290,6 +300,7 @@ it('prints the composer warning and continues when the package install fails', f
         ->expectsQuestion('How would you like to set up email?', 'Resend (API) - requires verifying a sending domain (DNS)')
         ->expectsQuestion('Resend API key (re_… - create one at https://resend.com/api-keys)', 're_abc123')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Could not run composer automatically. Run this manually then restart this command:')
@@ -308,6 +319,7 @@ it('adds the composer post-autoload-dump hook to composer.json', function () {
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Added the composer post-autoload-dump hook to composer.json')
@@ -331,6 +343,7 @@ it('reports the composer post-autoload-dump hook as already present', function (
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Composer post-autoload-dump hook already present in composer.json.')
@@ -351,6 +364,7 @@ it('migrates a legacy composer post-package-update entry to post-autoload-dump',
         ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
         ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
         ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
         ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
         ->expectsConfirmation('Would you like to create the first admin user?', 'no')
         ->expectsOutputToContain('Migrated the composer hook to post-autoload-dump (was post-package-update).')
@@ -464,6 +478,7 @@ it('migrates with --force under --silent so a fresh host never prompts to create
             ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
             ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
             ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+            ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
             ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
             ->expectsConfirmation('Would you like to create the first admin user?', 'no')
             ->assertExitCode(0);

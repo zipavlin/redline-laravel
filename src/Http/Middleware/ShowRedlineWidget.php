@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 use Throwable;
+use Zipavlin\Redline\Enums\Feature;
 use Zipavlin\Redline\Providers\Guard\GuardProvider;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
@@ -76,6 +77,7 @@ readonly class ShowRedlineWidget
                 'dashboard' => $this->storage->dashboardUrl(),
                 'csrfCookie' => config('redline.auth.csrf_cookie', 'redline_csrf'),
                 'vite' => RedlineServiceProvider::getViteUrl('widget'),
+                'capture' => in_array(Feature::DIAGNOSTICS, Feature::enabled(), true),
             ]
         )->render();
     }

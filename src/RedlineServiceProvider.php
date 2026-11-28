@@ -125,6 +125,12 @@ class RedlineServiceProvider extends ServiceProvider
             __DIR__.'/../resources/views/mail' => resource_path('views/vendor/redline/mail'),
         ], 'redline-mail-views');
 
+        // Frontend callback slot - published as a stub so an unpublished host
+        // renders no inline script at all.
+        $this->publishes([
+            __DIR__.'/../resources/stubs/script.blade.php' => resource_path('views/vendor/redline/script.blade.php'),
+        ], 'redline-script');
+
         // Artisan commands are always registered.
         if ($this->app->runningInConsole()) {
             $this->commands([

@@ -34,7 +34,7 @@ class ReportGetTool extends Tool
 
     /**
      * The full projection minus `author`, which is appended per call - the
-     * author's email joins only for developer tokens (browser metadata is
+     * author's email joins only for developer tokens (system data is
      * already developer-gated by the grammar, user_agent always stripped).
      */
     private const FULL_INCLUDES = [
@@ -44,7 +44,7 @@ class ReportGetTool extends Tool
         'location',
         'pin',
         'element',
-        'browser',
+        'system',
         'members',
         'screenshot',
         'video',
@@ -65,7 +65,7 @@ class ReportGetTool extends Tool
             the author (id, name - email only for developers), members with the
             author excluded, media metadata (screenshot and video: id and
             authenticated binary URL to fetch with the same bearer token),
-            browser metadata for developers (user_agent is never returned), and
+            system data for developers (user_agent is never returned), and
             comments_count.
 
             PURE READ: unlike HTTP GET /report/{id}, this never

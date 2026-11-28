@@ -226,8 +226,9 @@ authenticated roles see **all** reports (no ownership scoping); `filter[mine]=1`
 to the caller's own. `index` accepts `filter[]`, `include[]`, `sort[]`, `paginate[]`;
 `aggregate` accepts `filter[]`, `aggregate[]`, `group_by[]`.
 
-> `browser` include is developer-only, and `user_agent` is stripped from it regardless of
-> role - a privacy rule independent of `include[]`.
+> The `system` include is developer-only, and `browser.user_agent` is stripped from it
+> regardless of role - a privacy rule independent of `include[]`. Reporters get no
+> `system` key at all: the include is silently omitted for them, never a 403.
 
 ### `POST /report`
 
@@ -251,9 +252,21 @@ Validation (all fields optional unless marked):
 | `pin.prefer_selector` | nullable boolean |
 | `pin.scroll_x` / `pin.scroll_y` | nullable numeric |
 | `element` | nullable string |
-| `browser` | nullable array |
+| `system` | nullable array - an **object of named sections**, not a list (a list of values is a 422; `system: {}` is accepted as "no system data") |
 | `priority` | optional; `low`\|`normal`\|`high`\|`critical` (default `normal`, unknown enum value 422) |
 | `due_at` | optional; any RFC3339 timestamp, normalized to UTC server-side (`null`/omitted → no deadline) |
+
+`system` is a map of named sections describing the environment a report was
+filed from. The widget contributes `browser` (name, version, viewport,
+device pixel ratio) and `os` (name, version); the backend derives a `server`
+section itself - the reported page's route and controller, written only when
+the report's own `url` matches the app's host (see
+[Configuration](03-configuration.md#report-system-data) for exactly when the
+section is omitted); anything else is a host-provided section. Unknown
+sections are sanitised within a size/count budget rather than rejected:
+oversized or malformed content is dropped with a logged warning while the
+report still files. A client-sent `server` section is discarded - the
+backend owns and rewrites it.
 
 The report is created with `status: new` and attributed to the authenticated user (or the
 shared Guest user). `body` is HTML-sanitized server-side (allowlist: `p,br,strong,em,s,a,
@@ -475,7 +488,7 @@ Response (`200`):
 ```json
 {
   "version": 2,
-  "features": ["screenshots", "videos", "files", "comments", "mcp", "walkthrough"],
+  "features": ["screenshots", "videos", "files", "comments", "mcp", "walkthrough", "diagnostics"],
   "capabilities": {
     "guest_reporting": false,
     "auth": {
@@ -501,7 +514,7 @@ Field semantics:
 
 - `version` - capability-manifest version (constant `2`).
 - `features` - enabled feature names: only the values listed in
-  `REDLINE_FEATURES` / `config('redline.features')` (all five are off unless
+  `REDLINE_FEATURES` / `config('redline.features')` (all seven are off unless
   listed). The widget hides the corresponding capture modes.
 - `capabilities.guest_reporting` - `REDLINE_AUTH_GUEST` (default false).
 - `capabilities.auth.*` - flags from the active `AuthProvider`: whether login and public
@@ -675,7 +688,7 @@ Includes:
 |---|---|---|
 | `title` | column/accessor | derived: first non-empty body line, tags stripped, truncated ~60 chars |
 | `body`, `pin`, `element`, `url`, `location` | columns | |
-| `browser` | gated | developer-only (`isDeveloper`); `user_agent` always stripped |
+| `system` | gated | developer-only (`isDeveloper`): a map of named sections - `browser` and `os` from the widget, a `server` section derived by this backend, plus any host-provided sections. `browser.user_agent` is stripped for every role including developers; a viewer without the gate gets no `system` key at all |
 | `author` | relation | attributes `id,name,email`, default `id,name` |
 | `screenshot` | relation / `:exists` | attributes `id,url` |
 | `video` | relation / `:exists` | attributes `id,url` |

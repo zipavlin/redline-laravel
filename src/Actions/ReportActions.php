@@ -2,11 +2,15 @@
 
 namespace Zipavlin\Redline\Actions;
 
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 use Zipavlin\Redline\Enums\Operation;
 use Zipavlin\Redline\Enums\Priority;
 use Zipavlin\Redline\Enums\QueryCapability;
@@ -20,6 +24,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
 use Zipavlin\Redline\Support\HtmlSanitizer;
+use Zipavlin\Redline\Support\SafeLog;
+use Zipavlin\Redline\Support\SystemData;
 
 /**
  * THE report read+write path, shared by the HTTP controllers and the MCP tools
@@ -67,7 +73,7 @@ class ReportActions extends Action
 
     /**
      * A single report shaped by `include[]` (HTTP GET /report/{report}). Pure
-     * read: `browser` is developer-only and has `user_agent` stripped
+     * read: `system` is developer-only and has `browser.user_agent` stripped
      * regardless of role. The HTTP endpoint's new -> noticed auto-acknowledge
      * is NOT part of this method - each surface keeps its guard and calls
      * updateStatus() itself (ReportController::show, the report_get tool), and
@@ -112,6 +118,32 @@ class ReportActions extends Action
 
         $validated['body'] = HtmlSanitizer::clean((string) $validated['body']);
 
+        if (array_key_exists('system', $validated)) {
+            // Ownership before sanitising: warnings about a section that is
+            // discarded anyway would only be noise. `server` is written below.
+            if (is_array($validated['system'])) {
+                foreach (['server'] as $owned) {
+                    if (array_key_exists($owned, $validated['system'])) {
+                        SafeLog::warning("redline: system data dropped section '{$owned}': the backend owns and rewrites it");
+                        unset($validated['system'][$owned]);
+                    }
+                }
+            }
+
+            $validated['system'] = SystemData::sanitise($validated['system']);
+        }
+
+        $backend = array_filter([
+            'server' => $this->serverSection($validated['url']),
+        ], fn (mixed $section): bool => $section !== null && $section !== []);
+
+        if ($backend !== []) {
+            $validated['system'] = array_merge(
+                is_array($validated['system'] ?? null) ? $validated['system'] : [],
+                $backend,
+            );
+        }
+
         $report = app(Report::class)->create(array_merge($validated, [
             'author_id' => $user->id,
             'status' => Status::NEW->value,
@@ -120,6 +152,86 @@ class ReportActions extends Action
         $this->notifyNewReport($report, $user);
 
         return $report->fresh();
+    }
+
+    /**
+     * The backend's own `server` section: resolved from the report's own url,
+     * never from the current request - an MCP report_create request is
+     * synthetic, so its Host header is the client's, not the reported page's.
+     * app.url declares the app's host; the guard compares hosts only (ports
+     * ignored - localhost:8000 and localhost are the same app) before any
+     * route matching, so a relative or malformed url - `url` validation is
+     * only a string cap - never reaches Request::create(), and so does an
+     * unset or unparseable app.url.
+     *
+     * The section is omitted - never filled with nulls - when the url
+     * resolves to nothing, to a fallback route, to a closure action, to a
+     * foreign host or to a non-GET method (the reported thing is a page), and
+     * when app.url is unset or unparseable. An invokable controller stores
+     * `Class@__invoke`; an unnamed route stores the controller alone - a key
+     * with no value is absent, not null. `route_parameters` holds the route's
+     * `name => value` parameter map, `none` when no parameter has a value, and
+     * the route's default where an optional segment is absent.
+     *
+     * Written after sanitising so its three server-authored values stay
+     * outside the client-content byte cap: re-sanitising could evict client
+     * sections to make room, which the ownership rule forbids.
+     *
+     * Anything the derivation throws (a parse_url ValueError, a
+     * Request::create BadRequestException) means omit, never fail the report:
+     * the outer catch logs one warning naming only the exception class
+     * (constant per request, no client input) and omits. The named catches
+     * inside are the documented silent misses (no page identity), distinct
+     * from a resolver that stopped working.
+     */
+    private function serverSection(string $url): ?array
+    {
+        try {
+            $host = parse_url($url, PHP_URL_HOST);
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+            if (! is_string($host) || $host === '' || ! is_string($appHost)
+                || $appHost === '' || strtolower($host) !== strtolower($appHost)) {
+                return null;
+            }
+
+            try {
+                $route = app('router')->getRoutes()->match(Request::create($url, 'GET'));
+            } catch (NotFoundHttpException|MethodNotAllowedHttpException) {
+                return null;
+            }
+
+            if ($route->isFallback) {
+                return null;
+            }
+
+            $uses = $route->getAction('uses');
+
+            if (! is_string($uses)) { // a Closure is the only non-string shape a servable route has
+                return null;
+            }
+
+            $routeParameters = $route->parametersWithoutNulls();
+            $routeName = $route->getName();
+            $controller = str($uses)->afterLast('\\')->toString();
+
+            if (($routeName === null || $routeName === '') && $controller === '' && $routeParameters === []) {
+                return null;
+            }
+
+            return array_filter(
+                [
+                    'route_name' => $routeName,
+                    'route_parameters' => $routeParameters === [] ? 'none' : $routeParameters,
+                    'controller' => $controller,
+                ],
+                fn (mixed $value): bool => $value !== null && $value !== '',
+            );
+        } catch (Throwable $e) {
+            SafeLog::warning('redline: system data omitted the server section: '.$e::class);
+
+            return null;
+        }
     }
 
     /**
@@ -267,7 +379,21 @@ class ReportActions extends Action
             'pin.scroll_x' => ['nullable', 'numeric'],
             'pin.scroll_y' => ['nullable', 'numeric'],
             'element' => ['nullable', 'string'],
-            'browser' => ['nullable', 'array'],
+            'system' => [
+                'nullable',
+                'array',
+                // A non-empty JSON array is a wrong type for `system` (422),
+                // but decodes to a PHP list the `array` rule accepts. `[]` is
+                // exempt: `{}` and `[]` both decode to PHP [] and cannot be
+                // told apart, and `{}` must stay "no system data". Custom
+                // rules still run after a sibling rule failed, so a non-array
+                // (already 422'd) must not reach the check.
+                static function (string $attribute, mixed $value, Closure $fail) {
+                    if (is_array($value) && array_is_list($value) && $value !== []) {
+                        $fail("The {$attribute} field must be an object of sections, not a list.");
+                    }
+                },
+            ],
             'priority' => ['sometimes', Rule::enum(Priority::class)],
             'due_at' => ['sometimes', 'nullable', 'date'],
         ];
@@ -302,7 +428,7 @@ class ReportActions extends Action
 
         try {
             $report->members()->syncWithoutDetaching([$user->id]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             report($e);
         }
     }

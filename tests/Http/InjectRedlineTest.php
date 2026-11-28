@@ -1,5 +1,9 @@
 <?php
 
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\ServiceProvider;
+use Zipavlin\Redline\RedlineServiceProvider;
+
 // ---------------------------------------------------------------------------
 // InjectRedline middleware tests
 //
@@ -122,4 +126,110 @@ it('does not modify an HTML response that has no </body> tag', function () {
     $content = $this->get('/__test/html-no-body')->getContent();
 
     expect($content)->toBe($original);
+});
+
+// ---------------------------------------------------------------------------
+// Frontend script slot + CSP nonce
+// ---------------------------------------------------------------------------
+
+/**
+ * Point the `redline` namespace at a throwaway copy of the publish stub.
+ */
+function publishScriptView(): string
+{
+    $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'redline-script-'.uniqid();
+    mkdir($directory, 0777, true);
+    file_put_contents(
+        $directory.DIRECTORY_SEPARATOR.'script.blade.php',
+        '<script @if ($nonce) nonce="{{ $nonce }}" @endif>window.__host = true;</script>',
+    );
+    view()->addNamespace('redline', $directory);
+
+    return $directory;
+}
+
+it('renders no inline script when the host has not published the script view', function () {
+    $content = $this->get('/__test/html')->getContent();
+
+    expect($content)
+        ->not->toContain('nonce=')
+        ->and(substr_count($content, '<script'))->toBe(1);
+});
+
+it('renders the published script view, with the Vite nonce, between the element and the bundle', function () {
+    Vite::useCspNonce('slot-nonce');
+    $published = publishScriptView();
+
+    try {
+        $content = $this->get('/__test/html')->getContent();
+
+        $elementPos = strpos($content, '<redline-widget');
+        $slotPos = strpos($content, 'window.__host = true;');
+        $bundlePos = strpos($content, '/vendor/redline/redline.js');
+
+        expect($slotPos)->not->toBeFalse()
+            ->and($elementPos)->toBeLessThan($slotPos)
+            ->and($slotPos)->toBeLessThan($bundlePos)
+            ->and(preg_match('/nonce="slot-nonce"[^>]*>\s*window.__host = true;/', $content))->toBe(1);
+    } finally {
+        app('files')->deleteDirectory($published);
+    }
+});
+
+it('renders no nonce attribute at all when Vite has no nonce', function () {
+    $published = publishScriptView();
+
+    try {
+        $content = $this->get('/__test/html')->getContent();
+
+        expect($content)
+            ->toContain('window.__host = true;')
+            ->not->toContain('nonce=');
+    } finally {
+        app('files')->deleteDirectory($published);
+    }
+});
+
+it('puts the Vite nonce on the production bundle tag', function () {
+    Vite::useCspNonce('bundle-nonce');
+
+    $content = $this->get('/__test/html')->getContent();
+
+    expect(substr_count($content, 'nonce="bundle-nonce"'))->toBe(1);
+});
+
+it('puts the Vite nonce on both dev bundle tags', function () {
+    Vite::useCspNonce('dev-nonce');
+
+    $html = view('redline::widget', [
+        'version' => 'test',
+        'url' => '/redline/api',
+        'dashboard' => '/redline',
+        'csrfCookie' => 'redline_csrf',
+        'vite' => 'http://localhost:5173',
+    ])->render();
+
+    expect(substr_count($html, 'nonce="dev-nonce"'))->toBe(2);
+});
+
+it('registers the script view under its own publish tag', function () {
+    $published = ServiceProvider::pathsToPublish(RedlineServiceProvider::class, 'redline-script');
+
+    expect($published)->toHaveCount(1)
+        ->and(realpath(array_key_first($published)))->toBe(realpath(dirname(__DIR__, 2).'/resources/stubs/script.blade.php'))
+        ->and(array_values($published)[0])->toBe(resource_path('views/vendor/redline/script.blade.php'));
+});
+
+it('config:cache still works and the cached config has no callback key', function () {
+    $cachePath = app()->getCachedConfigPath();
+
+    try {
+        $this->artisan('config:cache')->assertSuccessful();
+
+        $cached = require $cachePath;
+
+        expect($cached['redline'])->not->toHaveKey('callback');
+    } finally {
+        @unlink($cachePath);
+    }
 });

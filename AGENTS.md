@@ -39,12 +39,22 @@ Composer package `zipavlin/redline` — the Laravel backend for Redline: REST AP
 
 <!-- /bmad:context -->
 
+## Comments
+
+- A method or function description is one brief summary of what it does, never how. An
+  inline comment exists only for non-obvious code, an edge case or a workaround, and stays
+  brief. Otherwise the code explains itself through names and structure.
+- No ticket, decision or story references in code, comments, tests or docs. Write the
+  reason in plain words, or delete the label when the sentence already carries it.
+
+
 ## Activation model (do not oversimplify this)
 
 The package is **not** "completely inert outside staging". Only parts of it are gated:
 
 - **Always registered**, regardless of environment: `vendor:publish` tags
   (`redline-assets` → `public/vendor/redline`, `redline-config` → `config/redline.php`,
+  `redline-script` → `resources/views/vendor/redline/script.blade.php`,
   `redline-mail-views` → `resources/views/vendor/redline/mail`) and the 7 artisan commands
   (`redline:install`, `redline:update`, `redline:user`, `redline:location`,
   `redline:mcp`, `redline:remove`, `redline:enable`).
@@ -218,7 +228,7 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
 
 - `REDLINE_FEATURES` - comma-separated list (`screenshots, videos, files, comments, mcp, walkthrough`);
   additive opt-in, a feature is off unless listed; an unknown value is a config error thrown
-  at boot. `mcp` gates the REDLI-51 MCP server: when enabled, `Mcp::web()` mounts
+  at boot. `mcp` gates the MCP server: when enabled, `Mcp::web()` mounts
   `{redline.path}/api/mcp` (server shell `src/Mcp/RedlineServer.php`, eight tools:
   report_list/report_get/screenshot_get/comment_list/user_list + report_create/comment_create/
   report_update_status, wire names model-first snake_case, all through the shared
@@ -340,5 +350,5 @@ type hint) because `composer/composer` is not installed here; it runs
   never checks for per-migration drift - never add a per-migration guard there.
 - Built IIFE bundles in `public/` **are committed**.
 - Public assets tag: `php artisan vendor:publish --tag=redline-assets` (also
-  `redline-config`, `redline-mail-views`).
+  `redline-config`, `redline-script`, `redline-mail-views`).
 

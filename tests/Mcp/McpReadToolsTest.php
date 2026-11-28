@@ -189,22 +189,36 @@ it('only developers may mark noticed explicitly', function () {
     expect($report->fresh()->status)->toBe('new');
 });
 
-it('browser metadata and the author email are developer only', function () {
+it('system data and the author email are developer only', function () {
     $developer = makeMcpCallerUser('developer');
     $reporter = makeMcpCallerUser('reporter');
     $report = createMcpReport($developer, [
-        'browser' => ['user_agent' => 'UA-STRING-THAT-MUST-NOT-LEAK', 'browser_name' => 'Chrome'],
+        'system' => ['browser' => ['user_agent' => 'UA-STRING-THAT-MUST-NOT-LEAK', 'name' => 'Chrome']],
     ]);
 
     $seen = mcpToolPayload(mcpToolRun(ReportGetTool::class, ['report' => $report->id], $reporter));
     $broad = mcpToolPayload(mcpToolRun(ReportGetTool::class, ['report' => $report->id], $developer));
 
-    expect($seen)->not->toHaveKey('browser');
+    expect($seen)->not->toHaveKey('system');
     expect($seen['author'])->not->toHaveKey('email');
-    expect($broad['browser']['browser_name'])->toBe('Chrome');
+    expect($broad['system']['browser']['name'])->toBe('Chrome');
     expect($broad['author']['email'])->toBe($developer->email);
-    expect($broad['browser'])->not->toHaveKey('user_agent');
+    expect($broad['system']['browser'])->not->toHaveKey('user_agent');
     expect(json_encode($broad))->not->toContain('UA-STRING-THAT-MUST-NOT-LEAK');
+});
+
+it('report_list carries no system data for any caller', function () {
+    $developer = makeMcpCallerUser('developer');
+    createMcpReport($developer, [
+        'system' => ['browser' => ['user_agent' => 'UA-STRING-THAT-MUST-NOT-LEAK', 'name' => 'Chrome']],
+    ]);
+
+    $payload = mcpToolPayload(mcpToolRun(ReportListTool::class, [], $developer));
+
+    foreach ($payload['data'] as $row) {
+        expect($row)->not->toHaveKey('system');
+    }
+    expect(json_encode($payload))->not->toContain('UA-STRING-THAT-MUST-NOT-LEAK');
 });
 
 it('the full read carries media metadata counts and author excluded members', function () {

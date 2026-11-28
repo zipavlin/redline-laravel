@@ -32,9 +32,12 @@ is already configured (the test suite injects `:memory:` this way).
 
 ### Migrations
 
-- Schema lives in numbered migrations `database/redline/0001_…0009_`
-  (`0001_create_redline_users_table` … `0009_add_due_at_to_redline_reports_table`) -
-  numbered, **not** timestamped.
+- Schema lives in numbered migrations `database/redline/0001_…0013_`
+  (`0001_create_redline_users_table` …
+  `0013_add_system_to_redline_reports_table`) - numbered, **not** timestamped.
+  `0013` replaces the report's flat `browser` column with a nullable
+  `system` JSON column, backfilling existing browser data into the new
+  `system.browser` / `system.os` sections before dropping the old column.
 - For a file database the schema is **not** migrated at runtime. Boot only proves
   Redline was installed - it does **not** check per-migration drift. If the database
   file is missing, boot throws:
@@ -57,7 +60,7 @@ is already configured (the test suite injects `:memory:` this way).
   (`REDLINE_SKIP_UPDATE_HOOK` opts out).
 - **A stale-but-installed database boots.** Since boot checks only the base table,
   an install predating a later migration - a missing `redline_members` table, a
-  missing `priority` or `due_at` column - no longer throws at boot. Keeping the
+  missing `priority`, `due_at` or `system` column - no longer throws at boot. Keeping the
   schema current therefore relies entirely on `redline:update` having run; run it
   (or let the composer hook run it) after every package upgrade.
 - In-memory databases (`:memory:`) auto-migrate at boot - this is how the

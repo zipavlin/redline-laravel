@@ -65,7 +65,7 @@ For scripts and CI, `php artisan redline:install --silent` runs the install with
 
    Writes `REDLINE_GUARD_PROVIDER`, plus `REDLINE_GUARD_ALLOWED_IPS` for the IP guard.
 
-4. **Features** - *"Nothing is enabled by default. Select any you want to turn on."* Multi-select from `screenshots`, `videos`, `files`, `comments`, `mcp`, `walkthrough`; pressing Enter without a selection enables none. Writes `REDLINE_FEATURES` (always, even empty).
+4. **Features** - *"Nothing is enabled by default. Select any you want to turn on."* Multi-select from `screenshots`, `videos`, `files`, `comments`, `mcp`, `walkthrough`, `diagnostics`; pressing Enter without a selection enables none. Writes `REDLINE_FEATURES` (always, even empty).
 
 5. **Email setup** - skipped entirely when a real mailer is already configured (default mailer is not `log`/`array`/`null` and `REDLINE_MAIL` is not `false`). Otherwise it warns - if the chosen auth provider verifies users by email (the **Domain** provider does), registration verification and password reset stay dead until a mailer exists; otherwise emails (password reset, new-report notifications) are simply skipped. Then it offers:
 
@@ -77,8 +77,9 @@ For scripts and CI, `php artisan redline:install --silent` runs the install with
 
    Default selection: **Resend** when the chosen auth provider requires email verification, otherwise **Skip**. SMTP guidance includes a Mailjet walkthrough (sender verification via inbox link, no DNS) and notes alternatives (Brevo, Postmark, Mailtrap - testing only, mail never delivered).
 
-6. **Publish config & assets**
+6. **Publish config, script slot & assets**
    - *"Publish Redline config? This is not needed - you can set Redline in .env"* (default: **No**) - runs `vendor:publish --tag=redline-config`, overwriting only after a second confirmation if `config/redline.php` already exists.
+   - *"Publish the redline::script view? This is not needed - you can register callbacks from your own script"* (default: **No**) - runs `vendor:publish --tag=redline-script`. The slot renders only after it is published; see [Configuration](03-configuration.md#frontend-script-slot).
    - *"Publish Redline assets to public/vendor/redline/?"* (default: **Yes**) - runs `vendor:publish --tag=redline-assets`.
 
 7. **Composer updates** - no prompt. The installer adds the `post-autoload-dump` script
@@ -115,10 +116,11 @@ Only needed if you skip the installer and configure everything through `.env` yo
 | Command | Publishes |
 |---|---|
 | `php artisan vendor:publish --tag=redline-config` | `config/redline.php` |
+| `php artisan vendor:publish --tag=redline-script` | `resources/views/vendor/redline/script.blade.php` (optional frontend callback slot) |
 | `php artisan vendor:publish --tag=redline-assets` | `public/vendor/redline/` (widget + dashboard JS/CSS bundles) |
 | `php artisan vendor:publish --tag=redline-mail-views` | `resources/views/vendor/redline/mail` (editable mail templates) |
 
-These three tags are available in **every** environment - they are not gated by the guard. If you publish the config, remember that every `env()` call in it can still be overridden from `.env`; many setups skip `redline-config` entirely and configure Redline only through environment variables.
+These four tags are available in **every** environment - they are not gated by the guard. If you publish the config, remember that every `env()` call in it can still be overridden from `.env`; many setups skip `redline-config` entirely and configure Redline only through environment variables.
 
 > The storage schema is **not** created automatically at runtime - the installer runs the migrations for you. If you configured storage manually and the tables are missing, the storage layer throws a `RuntimeException` telling you to run `php artisan redline:install`. A database that exists but is *behind* the package version is not detected at boot, so run `php artisan redline:update` (or the composer hook that runs it) after every upgrade.
 

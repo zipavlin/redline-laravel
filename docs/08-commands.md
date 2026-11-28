@@ -76,7 +76,7 @@ Nothing is enabled by default. Select any you want to turn on.
 Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)
 ```
 
-The choices are exactly `screenshots`, `videos`, `files`, `comments`, `mcp`, `walkthrough`. An empty answer enables
+The choices are exactly `screenshots`, `videos`, `files`, `comments`, `mcp`, `walkthrough`, `diagnostics`. An empty answer enables
 nothing. `REDLINE_FEATURES` is always written (even as an empty value) as a comma-separated
 list of the selected features.
 
@@ -118,16 +118,21 @@ How would you like to set up email?
 - **Skip** - writes nothing; the command suggests setting `REDLINE_MAIL=false` later to silence
   the warning.
 
-### Step 6 - Config & assets
+### Step 6 - Config, script slot & assets
 
 ```
 Publish Redline config? This is not needed - you can set Redline in .env [no]
+Publish the redline::script view? This is not needed - you can register callbacks from your own script [no]
 Publish Redline assets to public/vendor/redline/? [yes]
 ```
 
 - Config publication (`vendor:publish --tag=redline-config` → `config/redline.php`) is **off by
   default** - everything is configurable via `.env`. If you accept and the file already exists,
   you are asked whether to overwrite it.
+- The script slot (`vendor:publish --tag=redline-script` →
+  `resources/views/vendor/redline/script.blade.php`) is **off by default**. Publishing it adds an
+  inline `<script>` to every page the widget is injected into; an unpublished host renders none.
+  See [Configuration](03-configuration.md#frontend-script-slot).
 - Assets (`vendor:publish --tag=redline-assets` → `public/vendor/redline/`) are **on by default**
   - the widget and dashboard scripts must be publicly reachable.
 
@@ -204,6 +209,7 @@ The listing reads:
   comments   disabled
   mcp        disabled
   walkthrough disabled
+  diagnostics disabled
 
   Toggle with `php artisan redline:enable <names>` or `--disable=<names>`.
 ```
@@ -214,7 +220,7 @@ set - the key is kept so the all-off state is explicit). An unknown feature name
 (exit 1) and writes nothing:
 
 ```
-  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, files, comments, mcp, walkthrough.
+  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, files, comments, mcp, walkthrough, diagnostics.
 ```
 
 ## redline:mcp

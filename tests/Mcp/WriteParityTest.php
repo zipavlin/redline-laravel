@@ -12,10 +12,11 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 
 /**
- * The write-path drift harness (REDLI-51): the SAME payloads through the HTTP
- * endpoints and the MCP write tools must produce IDENTICAL persisted state.
- * Not a smoke test - it exists to fail loudly the day one of the two surfaces
- * quietly stops matching the shared Actions layer.
+ * The write-path drift harness: the same payloads through the HTTP endpoints
+ * and the MCP write tools must persist identical state.
+ *
+ * Not a smoke test: it fails the day one surface quietly stops matching the
+ * shared Actions layer.
  */
 beforeEach(function () {
     ensureRedlineDirectories();
