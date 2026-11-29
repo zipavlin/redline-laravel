@@ -9,10 +9,8 @@ use Firebase\JWT\Key;
 use Firebase\JWT\SignatureInvalidException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 use Zipavlin\Redline\Enums\Feature;
-use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Exceptions\Unauthenticated;
 use Zipavlin\Redline\Models\Token;
 use Zipavlin\Redline\Models\User;
@@ -34,11 +32,6 @@ use Zipavlin\Redline\Support\Abilities;
  * revoked tokens and pending/guest users. Both resolve the authenticated user
  * for controllers via $request->user().
  *
- * Guest mode exception: POST /report is allowed through unauthenticated when
- * redline.auth.guest is enabled - attributed to the shared guest user. Such
- * submissions are additionally gated by the redline.auth.guest_origins Origin
- * allowlist and the `redline-guest` rate limiter.
- *
  * Feature enforcement for the MCP endpoint is per-request and lives in
  * RedlineMcpEnabled, which sits in the MCP route GROUP beside the guard so the
  * check covers every shape laravel/mcp registers (the POST server route AND the
@@ -59,32 +52,11 @@ class RedlineApiAuth
             return $this->authenticate($request, $token, $source, $next);
         }
 
-        // No token - allow anonymous report submission in guest mode, attributed
-        // to the shared guest user so downstream code always has $request->user().
-        if (
-            config('redline.auth.guest', false)
-            && $request->isMethod('POST')
-            && $request->is($this->basePath().'/api/report')
-        ) {
-            if (! $this->guestOriginAllowed($request)) {
-                return response()->json(['message' => 'Forbidden origin.'], 403);
-            }
-
-            if (! $this->guestNotThrottled($request)) {
-                return response()->json(['message' => 'Too many requests.'], 429);
-            }
-
-            $guest = $this->guestUser();
-            $request->setUserResolver(fn () => $guest);
-
-            return $next($request);
-        }
-
         // Contract v3: GET /auth/me completes anonymously when NO credentials
         // are presented at all (the controller answers { user: null }) - the
         // signed-out widget fires it on every mount, and a 401 to that
         // credentialed fetch pops Chrome's native Basic-Auth dialog. Presented
-        // but invalid credentials are denied by the dispatch paths below and
+        // but invalid credentials are denied by the dispatch paths above and
         // never reach the controller.
         if ($request->isMethod('GET') && $request->is($this->basePath().'/api/auth/me')) {
             return $next($request);
@@ -186,7 +158,7 @@ class RedlineApiAuth
     /**
      * The `rlm_` API-token path: hash-lookup, then refuse missing/revoked
      * rows, a password epoch that no longer matches the snapshot taken at
-     * creation, pending accounts, and the shared guest identity. On success
+     * creation, pending accounts, and guest accounts. On success
      * the user resolver is set, `redline_auth_source` is 'bearer', and the
      * token's last-used fields are recorded.
      */
@@ -243,68 +215,6 @@ class RedlineApiAuth
         // always sends the Authorization header. The query string is intentionally
         // NOT accepted (it leaks into logs/Referer).
         return [$request->cookie(config('redline.auth.cookie.name', 'redline_token')), 'cookie'];
-    }
-
-    /**
-     * Guest report submissions: when redline.auth.guest_origins is configured, the
-     * Origin (or Referer fallback) must match the allowlist or the request's own
-     * scheme+host. Not configured → no restriction (backward compatible).
-     */
-    private function guestOriginAllowed(Request $request): bool
-    {
-        $configured = config('redline.auth.guest_origins', null);
-
-        if (! is_string($configured) || trim($configured) === '') {
-            return true;
-        }
-
-        $origin = $request->headers->get('Origin') ?? $request->headers->get('Referer');
-
-        if ($origin === null) {
-            return false;
-        }
-
-        if ($origin === $request->getSchemeAndHttpHost()) {
-            return true;
-        }
-
-        return in_array($origin, array_map('trim', explode(',', $configured)), true);
-    }
-
-    /**
-     * Enforce the named `redline-guest` limiter (per-minute, per-IP) for anonymous
-     * report submissions. Returns false when the caller is over the limit.
-     */
-    private function guestNotThrottled(Request $request): bool
-    {
-        $limiter = RateLimiter::limiter('redline-guest');
-
-        if ($limiter === null) {
-            return true;
-        }
-
-        $limit = $limiter($request);
-
-        $key = $limit->key ?? (string) $request->ip();
-
-        if (RateLimiter::tooManyAttempts($key, $limit->maxAttempts)) {
-            return false;
-        }
-
-        RateLimiter::hit($key, $limit->decaySeconds);
-
-        return true;
-    }
-
-    /**
-     * The single shared guest user all anonymous reports are attributed to.
-     */
-    private function guestUser(): User
-    {
-        return app(User::class)->firstOrCreate(
-            ['email' => 'guest@redline.local'],
-            ['name' => 'Guest', 'role' => Role::GUEST],
-        );
     }
 
     private function verifyToken(string $token): ?\stdClass

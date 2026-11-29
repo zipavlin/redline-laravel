@@ -160,7 +160,7 @@ it('silently omits the system include for a non-developer while a developer sees
 // C. Guest and pending admission
 // ---------------------------------------------------------------------------
 
-it('refuses a tokenless report when guest mode is off with the auth-denied envelope', function () {
+it('refuses a tokenless report with the auth-denied envelope', function () {
     $response = $this->postJson('/redline/api/report', makeReportData());
 
     $response->assertStatus(403)->assertExactJson([
@@ -171,15 +171,21 @@ it('refuses a tokenless report when guest mode is off with the auth-denied envel
     expect(app(Report::class)->count())->toBe(0);
 });
 
-it('accepts a tokenless report in guest mode and attributes it to the shared guest', function () {
-    config(['redline.auth.guest' => true]);
+it('refuses a tokenless report even with the retired guest keys set', function () {
+    config([
+        'redline.auth.guest' => true,
+        'redline.auth.guest_origins' => 'https://staging.example.com',
+        'redline.auth.guest_throttle' => 1,
+    ]);
 
-    $body = $this->postJson('/redline/api/report', makeReportData())->assertStatus(201)->json();
-    $guest = v5Guest();
+    $this->postJson('/redline/api/report', makeReportData(), ['Origin' => 'https://staging.example.com'])
+        ->assertStatus(403)
+        ->assertExactJson([
+            'message' => 'Unauthenticated.',
+            'error' => 'unauthenticated',
+        ]);
 
-    expect($body['author_id'])->toBe($guest->id)
-        ->and($body['status'])->toBe('new')
-        ->and(app(Report::class)->find($body['id'])->author_id)->toBe($guest->id);
+    expect(app(Report::class)->count())->toBe(0);
 });
 
 it('refuses a pending account at admission with the auth-denied envelope', function () {

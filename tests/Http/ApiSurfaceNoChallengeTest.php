@@ -53,7 +53,7 @@ it('does not challenge on a rejected login attempt', function () {
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-it('does not challenge on a guest report attempt when guest mode is off', function () {
+it('does not challenge on a tokenless report attempt', function () {
     $this->postJson('/redline/api/report', makeReportData())
         ->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated'])
@@ -71,16 +71,6 @@ it('does not mark a plain ForbiddenAction 403 with the error field', function ()
         'email' => 'created@redline.local', 'name' => 'Created', 'password' => 'secret123',
     ], authHeaders('reporter'))
         ->assertStatus(403)
-        ->assertJsonMissingPath('error')
-        ->assertHeaderMissing('WWW-Authenticate');
-});
-
-it('does not mark the guest Forbidden origin. 403 with the error field', function () {
-    config(['redline.auth.guest' => true, 'redline.auth.guest_origins' => 'https://elsewhere.example']);
-
-    $this->postJson('/redline/api/report', makeReportData(), ['Origin' => 'https://example.test'])
-        ->assertStatus(403)
-        ->assertJson(['message' => 'Forbidden origin.'])
         ->assertJsonMissingPath('error')
         ->assertHeaderMissing('WWW-Authenticate');
 });

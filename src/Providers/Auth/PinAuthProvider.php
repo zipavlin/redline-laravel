@@ -12,8 +12,9 @@ use Zipavlin\Redline\Transports\Field;
 /**
  * PIN-gated registration - anyone can register but role is determined by PIN.
  *
- * A reporter PIN grants the reporter role; a developer PIN grants developer.
- * Configure via REDLINE_AUTH_PIN_REPORTER and REDLINE_AUTH_PIN_DEVELOPER.
+ * A reporter PIN grants the reporter role; a developer PIN grants developer;
+ * a guest PIN grants guest. Configure via REDLINE_AUTH_PIN_REPORTER,
+ * REDLINE_AUTH_PIN_DEVELOPER and REDLINE_AUTH_PIN_GUEST.
  *
  * Because role comes from the PIN, the widget hides the role selector.
  * The first developer to register is auto-promoted to admin if none exists.
@@ -52,6 +53,7 @@ class PinAuthProvider extends AuthProvider implements Listable
                     'length' => max(
                         strlen((string) config('redline.auth.pin.reporter', '')),
                         strlen((string) config('redline.auth.pin.developer', '')),
+                        strlen((string) config('redline.auth.pin.guest', '')),
                     ),
                 ],
             ),
@@ -77,11 +79,15 @@ class PinAuthProvider extends AuthProvider implements Listable
         $pin = $this->normalizePin($data['pin']);
         $reporterPin = (string) config('redline.auth.pin.reporter', '');
         $developerPin = (string) config('redline.auth.pin.developer', '');
+        $guestPin = (string) config('redline.auth.pin.guest', '');
 
         if ($reporterPin && hash_equals($reporterPin, $pin)) {
             return [];
         }
         if ($developerPin && hash_equals($developerPin, $pin)) {
+            return [];
+        }
+        if ($guestPin && hash_equals($guestPin, $pin)) {
             return [];
         }
 
@@ -91,9 +97,16 @@ class PinAuthProvider extends AuthProvider implements Listable
     public function register(array $data): User
     {
         $pin = $this->normalizePin($data['pin']);
+        $reporterPin = (string) config('redline.auth.pin.reporter', '');
         $developerPin = (string) config('redline.auth.pin.developer', '');
+        $guestPin = (string) config('redline.auth.pin.guest', '');
 
-        $role = ($developerPin && hash_equals($developerPin, $pin)) ? Role::DEVELOPER : Role::REPORTER;
+        $role = match (true) {
+            $reporterPin !== '' && hash_equals($reporterPin, $pin) => Role::REPORTER,
+            $developerPin !== '' && hash_equals($developerPin, $pin) => Role::DEVELOPER,
+            $guestPin !== '' && hash_equals($guestPin, $pin) => Role::GUEST,
+            default => Role::REPORTER,
+        };
         $role = $this->resolveRole($role);
 
         return app(User::class)->create([

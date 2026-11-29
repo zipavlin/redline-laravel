@@ -1,8 +1,8 @@
 # Authentication
 
-Redline authenticates users with a JSON Web Token (JWT, HS256) that is delivered **exclusively as an HttpOnly cookie** - it is never returned in JSON bodies. All auth behavior - self-registration, PINs, domain gating, approvals, and anonymous guest submissions - is driven by a pluggable auth provider selected with `REDLINE_AUTH_PROVIDER` (default `Zipavlin\Redline\Providers\Auth\OpenAuthProvider`).
+Redline authenticates users with a JSON Web Token (JWT, HS256) that is delivered **exclusively as an HttpOnly cookie** - it is never returned in JSON bodies. All auth behavior - self-registration, PINs, domain gating, approvals, and roles (the guest role included) - is driven by a pluggable auth provider selected with `REDLINE_AUTH_PROVIDER` (default `Zipavlin\Redline\Providers\Auth\OpenAuthProvider`).
 
-This chapter covers the token/CSRF contract, the seven providers, roles & capabilities, pending accounts, guest mode, email verification & password reset, and the security defaults.
+This chapter covers the token/CSRF contract, the seven providers, roles & capabilities, pending accounts, the guest role, email verification & password reset, and the security defaults.
 
 ## How authentication works
 
@@ -40,7 +40,7 @@ Alongside the auth cookie, every token issuance also sets a **non-HttpOnly** `re
 - The `redline_csrf` cookie value must be echoed back in the **`X-Redline-CSRF`** header (config `redline.auth.csrf_header`), compared constant-time with `hash_equals`. Missing/mismatched → **419** `CSRF token mismatch.`
 - Defense-in-depth: when an `Origin` header is present, it must equal the request's own scheme+host or appear in `REDLINE_ALLOWED_ORIGINS` (comma-separated, escape hatch for reverse-proxy setups where the browser-visible origin differs from the request's scheme+host). Violation → **403**.
 
-**Bearer-authenticated requests skip CSRF entirely**, as do guest submissions and safe methods (`GET`/`HEAD`/`OPTIONS`).
+**Bearer-authenticated requests skip CSRF entirely**, as do safe methods (`GET`/`HEAD`/`OPTIONS`).
 
 ### Auth endpoints
 
@@ -66,7 +66,7 @@ The provider is bound from `config('redline.auth.provider')` / `REDLINE_AUTH_PRO
 | Provider | How users get in | Role selection | Env knobs |
 |---|---|---|---|
 | `OpenAuthProvider` (default) | Anyone can self-register | Free choice; an `admin` request degrades to `reporter` unless `REDLINE_AUTH_ALLOW_SELF_ADMIN=true` | `REDLINE_AUTH_ALLOW_SELF_ADMIN` |
-| `PinAuthProvider` | Anyone can self-register with a PIN | PIN decides: reporter PIN → reporter, developer PIN → developer; role selector hidden | `REDLINE_AUTH_PIN_REPORTER`, `REDLINE_AUTH_PIN_DEVELOPER` |
+| `PinAuthProvider` | Anyone can self-register with a PIN | PIN decides: reporter PIN → reporter, developer PIN → developer, guest PIN → guest; role selector hidden | `REDLINE_AUTH_PIN_REPORTER`, `REDLINE_AUTH_PIN_DEVELOPER`, `REDLINE_AUTH_PIN_GUEST` |
 | `DomainAuthProvider` | Registration limited to allowed email domains | Free choice within the domain | `REDLINE_AUTH_DOMAINS` |
 | `ApprovalAuthProvider` | Self-register → pending → admin approves | Admin assigns on approval | - |
 | `ClosedAuthProvider` | No self-registration; admin creates users | Admin assigns | - |
@@ -84,10 +84,10 @@ The provider is bound from `config('redline.auth.provider')` / `REDLINE_AUTH_PRO
 
 `Zipavlin\Redline\Providers\Auth\PinAuthProvider` - anyone can register, but the PIN decides the role.
 
-- The widget hides the role selector and renders a PIN field (`FieldType::PIN`) instead; the field's length is derived from the longer configured PIN.
-- Both PINs are compared **constant-time** (`hash_equals`). Reporter PIN → reporter role, developer PIN → developer role. A role whose PIN is unset cannot be claimed.
+- The widget hides the role selector and renders a PIN field (`FieldType::PIN`) instead; the field's length is derived from the longest configured PIN.
+- Every PIN is compared **constant-time** (`hash_equals`). Reporter PIN → reporter role, developer PIN → developer role, guest PIN → guest role. A role whose PIN is unset cannot be claimed.
 - A wrong or missing PIN is a **422** field validation error (`Incorrect PIN.`) - it is *not* a pending state (see [Pending registration & login](#pending-registration--login-202)).
-- Recommended for "reporters are open, developers need the secret" setups. Note that the PIN is a shared secret, not per-user: rotate `REDLINE_AUTH_PIN_DEVELOPER` if it leaks.
+- Recommended for "reporters are open, developers need the secret" setups. Note that the PIN is a shared secret, not per-user: rotate `REDLINE_AUTH_PIN_DEVELOPER` if it leaks. The guest PIN (`REDLINE_AUTH_PIN_GUEST`) is the only way a guest account is minted - no other provider and no artisan command creates one.
 
 ## DomainAuthProvider
 
@@ -132,9 +132,9 @@ The provider is bound from `config('redline.auth.provider')` / `REDLINE_AUTH_PRO
 
 ## Roles & capabilities
 
-Roles are a string enum (`Zipavlin\Redline\Enums\Role`): `reporter`, `developer`, `admin`, plus the shared `guest` identity used for anonymous guest-mode submissions.
+Roles are a string enum (`Zipavlin\Redline\Enums\Role`): `reporter`, `developer`, `admin`, and `guest`.
 
-Authorization is centralized in the ability map (`Zipavlin\Redline\Support\Abilities`). `Zipavlin\Redline\Models\User::can(Operation, ?model)` is the coarse report/comment facade over it; the fine-grained report cells, the user-management cells (`user.list`, `user.view`, `user.manage`) and the named predicates are consulted directly. The `self.edit_profile` cell records the ability only - `AuthController::updateMe` enforces its own two-field whitelist. Pending users (`status = 'pending'`) can do **nothing**; guests can only create reports and only when guest mode is on.
+Authorization is centralized in the ability map (`Zipavlin\Redline\Support\Abilities`). `Zipavlin\Redline\Models\User::can(Operation, ?model)` is the coarse report/comment facade over it; the fine-grained report cells, the user-management cells (`user.list`, `user.view`, `user.manage`) and the named predicates are consulted directly. The `self.edit_profile` cell records the ability only - `AuthController::updateMe` enforces its own two-field whitelist. Pending users (`status = 'pending'`) can do **nothing**. The guest is the least-rights role: it creates reports, and on its own reports it edits the body, moves the pin, attaches media and deletes; it reads and comments through the same view gate. It holds no status, member, priority or due-date control, cannot view other users (it can list them, for the member picker) and cannot hold an MCP token.
 
 | Action | Reporter | Developer | Admin |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Authorization is centralized in the ability map (`Zipavlin\Redline\Support\Abili
 
 ¹ A report owner may only **Reopen** (resolved → in progress) or **Confirm** (resolved → done); developers/admins drive the main lifecycle transitions.
 
-Body edits (`EDIT`) are **author-only** - even developers/admins cannot rewrite someone else's report/comment body. Deletion (`DELETE`) is owner *or* admin. The six report write cells - `set_status`, `move_pin`, `attach_media`, `assign_priority`, `assign_due_at` and `assign_members` (the coarse `UPDATE` rollup) - are developer+ or the report owner.
+Body edits (`EDIT`) are **author-only** - even developers/admins cannot rewrite someone else's report/comment body. Deletion (`DELETE`) is owner *or* admin. The six report write cells - `set_status`, `move_pin`, `attach_media`, `assign_priority`, `assign_due_at` and `assign_members` (the coarse `UPDATE` rollup) - are developer+ or the report owner, except on the guest row, where only `move_pin` and `attach_media` are own-scoped and the other four are denied.
 
 ### Seeding the first admin
 
@@ -179,16 +179,15 @@ Some providers admit users in two steps. Pending responses are signaled by **HTT
 
 **Client contract:** branch on the status code. A 202 must never be treated as a successful session - do not store credentials, do not navigate into the dashboard, and show the backend message as informational text. Only 2xx-with-user responses (register, login, verify, refresh) carry the token cookie.
 
-## Guest mode
+## Guest role
 
-`REDLINE_AUTH_GUEST=true` opens anonymous report submission so testers can file bugs without an account.
+A guest is a signed-in account with the least-rights role. It is minted only by the `PinAuthProvider` guest PIN (`REDLINE_AUTH_PIN_GUEST`, config `redline.auth.pin.guest`); `redline:user` and the admin user management skip the guest identity.
 
-- Anonymous `POST /{path}/api/report` requests are attributed to a shared user record (`guest@redline.local`, name `Guest`, role `guest`, created on demand) so downstream code always has `$request->user()`. Guests may **only** create reports - every other capability is denied.
-- **Origin check**: when `REDLINE_AUTH_GUEST_ORIGINS` (comma-separated) is set, the request's `Origin` (or `Referer` fallback) must match the allowlist or the request's own scheme+host, else **403**. Unset → no restriction (backward compatible).
-- **Throttle**: anonymous submissions are rate-limited by the `redline-guest` limiter, `REDLINE_AUTH_GUEST_THROTTLE` default **20/min/IP**; over the limit → **429**.
-- Guest submissions are exempt from CSRF (they carry no cookie auth).
+- **Own-report scope**: list, aggregate and the MCP `report_list` are forced to the caller's own reports at the shared action layer (`ReportActions::scopedRequest`), and the grammar's `mine` resolver enforces the same predicate, so a caller-sent `filter[mine...]` cannot widen it. A single-report read or comment read of someone else's report is a **403**.
+- **Writes**: it creates reports and, on its own reports, edits the body, moves the pin, attaches media and deletes. Status, member, priority and due-date changes are denied even on its own report.
+- **Transport**: a guest signs in like any other user and carries the same HttpOnly `redline_token` cookie, so CSRF and `token_version` rules are unchanged. It can list users (the member picker) but not view them, and it cannot hold an MCP API token.
 
-> **Custom `REDLINE_PATH`:** `RedlineApiAuth` compares the *trimmed* configured path (`trim(config('redline.path', 'redline'), '/')`) against the request path, so a custom `REDLINE_PATH` - with or without slashes - is matched by the guest exemption, the anonymous `GET /auth/me` branch and the MCP 401 branch alike (a leading-slash value is pinned round-trip by the test suite). `REDLINE_ALLOWED_ORIGINS` is a separate escape hatch for the CSRF Origin check on cookie-mutating requests.
+> **Custom `REDLINE_PATH`:** `RedlineApiAuth` compares the *trimmed* configured path (`trim(config('redline.path', 'redline'), '/')`) against the request path, so a custom `REDLINE_PATH` - with or without slashes - is matched by the anonymous `GET /auth/me` branch and the MCP 401 branch alike (a leading-slash value is pinned round-trip by the test suite). `REDLINE_ALLOWED_ORIGINS` is a separate escape hatch for the CSRF Origin check on cookie-mutating requests.
 
 ## Email verification & password reset
 
@@ -203,7 +202,7 @@ Some providers admit users in two steps. Pending responses are signaled by **HTT
 ## Security notes
 
 - **The JWT never appears in JSON** - only as the HttpOnly `redline_token` cookie; JS cannot read it. The non-HttpOnly `redline_csrf` cookie is the only JS-readable secret.
-- **Brute-force throttles**: `redline-auth` (10/min/IP) covers register, login, verify, forgot-password and reset-password; `redline-guest` (20/min/IP) covers anonymous reports; `redline-bootstrap` (120/min/IP) covers the public bootstrap endpoint.
+- **Brute-force throttles**: `redline-auth` (10/min/IP) covers register, login, verify, forgot-password and reset-password; `redline-bootstrap` (120/min/IP) covers the public bootstrap endpoint.
 - **Password minimums**: 8 characters for self-registration and all reset flows; the `php artisan redline:user` command accepts 6 - an intentional lower bar for admin-provisioned accounts, but consider matching the 8-char rule operationally.
 - **Self-admin is locked down by default**: `REDLINE_AUTH_ALLOW_SELF_ADMIN=false` - public registration cannot mint an admin; first admin via `redline:user`.
 - **Cookies**: `Secure` by default (`REDLINE_COOKIE_SECURE=false` only for local HTTP dev), `SameSite=lax`, optional `Domain` for subdomains.

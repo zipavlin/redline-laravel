@@ -161,47 +161,14 @@ it('clears both the auth and CSRF cookies on logout', function () {
 });
 
 // ---------------------------------------------------------------------------
-// Guest mode - origin allowlist + rate limit
+// Removed guest path - the origin refusal is gone
 // ---------------------------------------------------------------------------
 
-it('rejects a guest report from a mismatched Origin when guest_origins is configured', function () {
-    config([
-        'redline.auth.guest' => true,
-        'redline.auth.guest_origins' => 'https://staging.example.com',
-    ]);
-
+it('answers the auth-denied envelope, not the retired origin refusal, to a tokenless report with a foreign Origin', function () {
     $this->postJson('/redline/api/report', makeReportData(), ['Origin' => 'https://evil.example'])
         ->assertStatus(403)
-        ->assertJson(['message' => 'Forbidden origin.']);
-});
-
-it('rejects a guest report with no Origin when guest_origins is configured', function () {
-    config([
-        'redline.auth.guest' => true,
-        'redline.auth.guest_origins' => 'https://staging.example.com',
-    ]);
-
-    $this->postJson('/redline/api/report', makeReportData())
-        ->assertStatus(403);
-});
-
-it('accepts a guest report from an allowed Origin', function () {
-    config([
-        'redline.auth.guest' => true,
-        'redline.auth.guest_origins' => 'https://staging.example.com',
-    ]);
-
-    $this->postJson('/redline/api/report', makeReportData(), ['Origin' => 'https://staging.example.com'])
-        ->assertStatus(201);
-});
-
-it('rate limits guest report submissions per IP', function () {
-    config([
-        'redline.auth.guest' => true,
-        'redline.auth.guest_throttle' => 2,
-    ]);
-
-    $this->postJson('/redline/api/report', makeReportData())->assertStatus(201);
-    $this->postJson('/redline/api/report', makeReportData())->assertStatus(201);
-    $this->postJson('/redline/api/report', makeReportData())->assertStatus(429);
+        ->assertExactJson([
+            'message' => 'Unauthenticated.',
+            'error' => 'unauthenticated',
+        ]);
 });

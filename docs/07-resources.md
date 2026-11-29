@@ -19,7 +19,7 @@ All routes are registered under a single prefix:
 `redline.path` comes from `config('redline.path')` (default `redline`), so the default
 base path is `/redline/api`. There is **no versioned URL prefix** and no `Accept`-based
 API versioning. The bootstrap endpoint returns a `version` field (currently the constant
-`2`) - that is the capability-manifest version, not the package version. The composer
+`5`) - that is the capability-manifest version, not the package version. The composer
 package version is used only for asset cache-busting (`RedlineServiceProvider::getVersion()`
 via Composer InstalledVersions), never in the URL.
 
@@ -38,10 +38,8 @@ See [Authentication](05-authentication.md) for the full contract; the essentials
 - JWT invalidation: every JWT carries `ver` (the user's `token_version`); logout, password
   change, and admin password reset bump `token_version`, rejecting all previously issued
   tokens.
-- **Guest mode** (`REDLINE_AUTH_GUEST=true`): `POST /redline/api/report` may be sent
-  **unauthenticated**, attributed to the shared Guest user (`guest@redline.local`). Such
-  submissions are gated by the `redline-guest` rate limiter and, when
-  `REDLINE_AUTH_GUEST_ORIGINS` is set, by an Origin allowlist.
+- **Guest role**: a signed-in `guest` sees and writes only its own reports (the action layer
+  forces the scope); there is no login-less submission path.
 
 ### Rate limiters
 
@@ -49,7 +47,6 @@ See [Authentication](05-authentication.md) for the full contract; the essentials
 |---|---|---|---|
 | `redline-auth` | 10/min per IP | `auth/register`, `auth/login`, `auth/verify`, `auth/forgot-password`, `auth/reset-password` | `REDLINE_AUTH_THROTTLE` |
 | `redline-bootstrap` | 120/min per IP | `bootstrap` | `REDLINE_BOOTSTRAP_THROTTLE` |
-| `redline-guest` | 20/min per IP | anonymous `POST report` (guest mode only) | `REDLINE_AUTH_GUEST_THROTTLE` |
 
 All protected routes (`auth/me`, `auth/refresh`, `auth` DELETE, and everything under
 Reports/Users) are **not** rate-limited. Exceeding a limit returns HTTP 429 with a
@@ -219,16 +216,16 @@ Gates come from `Zipavlin\Redline\Support\Abilities`: the fine-grained report ce
 `Operation` gates (`LIST`/`VIEW`/`CREATE`/`EDIT`/`DELETE`) come from
 `Zipavlin\Redline\Models\User::can()`. `UPDATE` remains the facade rollup of the six
 report write cells: developer/admin **or** the report's author; `EDIT` = author only;
-`DELETE` = admin or author; `LIST`/`VIEW`/`CREATE` = any approved role (plus Guest for
-`CREATE` in guest mode). `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs;
+`DELETE` = admin or author; `LIST`/`VIEW`/`CREATE` = any approved role, with the guest's
+`LIST`/`VIEW` forced to its own rows. `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs;
 nested-child routes also verify the child belongs to the parent report (mismatch → 404).
 
 ### `GET /report` and `GET /report/aggregate`
 
-Grammar-driven collection endpoints - see [Query grammar](#query-grammar). All
-authenticated roles see **all** reports (no ownership scoping); `filter[mine]=1` narrows
-to the caller's own. `index` accepts `filter[]`, `include[]`, `sort[]`, `paginate[]`;
-`aggregate` accepts `filter[]`, `aggregate[]`, `group_by[]`.
+Grammar-driven collection endpoints - see [Query grammar](#query-grammar). Every role but the
+guest sees **all** reports (no ownership scoping); the guest is forced to its own, and
+`filter[mine]=1` narrows any other caller to their own. `index` accepts `filter[]`, `include[]`,
+`sort[]`, `paginate[]`; `aggregate` accepts `filter[]`, `aggregate[]`, `group_by[]`.
 
 > The `system` include is developer-only (`Abilities::canViewSystem()`), and
 > `browser.user_agent` is stripped from it regardless of role - a privacy rule
@@ -241,8 +238,8 @@ to the caller's own. `index` accepts `filter[]`, `include[]`, `sort[]`, `paginat
 POST /{redline.path}/api/report
 ```
 
-Submit a new report. In guest mode this is the one protected route callable without a
-token (see [Overview](#overview)).
+Submit a new report. The route is protected like every other one - there is no tokenless
+submission path (see [Overview](#overview)).
 
 Validation (all fields optional unless marked):
 
@@ -273,8 +270,7 @@ oversized or malformed content is dropped with a logged warning while the
 report still files. A client-sent `server` section is discarded - the
 backend owns and rewrites it.
 
-The report is created with `status: new` and attributed to the authenticated user (or the
-shared Guest user). `body` is HTML-sanitized server-side (allowlist: `p,br,strong,em,s,a,
+The report is created with `status: new` and attributed to the authenticated user. `body` is HTML-sanitized server-side (allowlist: `p,br,strong,em,s,a,
 ul,ol,li`, plus a `span` carrying only the TipTap mention attributes
 `data-type|data-id|data-label|data-mention-suggestion-char|class`; safe link schemes,
 `target=_blank`). Developers/admins (except the reporter)
@@ -504,9 +500,9 @@ Response (`200`):
   "version": 5,
   "features": ["screenshots", "videos", "comments", "mcp", "walkthrough", "diagnostics"],
   "capabilities": {
-    "guest_reporting": false,
     "auth": {
       "can_login": true,
+      "login_mode": "credentials",
       "can_register": true,
       "fields": ["name", "email", "password", "role"],
       "can_select_role": true,
@@ -526,13 +522,13 @@ Response (`200`):
 
 Field semantics:
 
-- `version` - capability-manifest version (constant `2`).
+- `version` - capability-manifest version (constant `5`).
 - `features` - enabled feature names: only the values listed in
   `REDLINE_FEATURES` / `config('redline.features')` (all seven are off unless
   listed). The widget hides the corresponding capture modes.
-- `capabilities.guest_reporting` - `REDLINE_AUTH_GUEST` (default false).
 - `capabilities.auth.*` - flags from the active `AuthProvider`: whether login and public
-  registration are allowed, the registration form fields (`fields`), whether the caller
+  registration are allowed, the login transport (`login_mode`, `session` for
+  `LaravelAuthProvider`), the registration form fields (`fields`), whether the caller
   can pick their own role (`can_select_role`), whether new accounts wait for admin
   approval (`requires_approval`), whether email verification is required
   (`requires_email_verification`). The frontend derives the identity modal and login/register
@@ -802,12 +798,12 @@ All error responses are JSON unless noted. The two envelope shapes:
 | `201` | created (report, comment, screenshot, video, user) |
 | `202` | account pending - register/login returned `{ "errors": [...], "pending": true }` |
 | `204` | deleted (report, comment, user) |
-| `403` | unauthenticated/auth-denied on the API surface: `{ "message": "Invalid or expired token." }` / `{ "message": "Unauthenticated." }` with `"error": "unauthenticated"` (missing token, bad signature/expiry, `token_version` mismatch, pending user) - plus ordinary forbidden without the marker: `"Forbidden."`, `"Admin access required."`, `"Invalid status transition."`, `"Feature disabled."`, `"Registration not allowed."`, `"Login not available via this provider."`, `"Forbidden origin."` (guest) |
+| `403` | unauthenticated/auth-denied on the API surface: `{ "message": "Invalid or expired token." }` / `{ "message": "Unauthenticated." }` with `"error": "unauthenticated"` (missing token, bad signature/expiry, `token_version` mismatch, pending user) - plus ordinary forbidden without the marker: `"Forbidden."`, `"Admin access required."`, `"Invalid status transition."`, `"Feature disabled."`, `"Registration not allowed."`, `"Login not available via this provider."`, `"Forbidden origin."` |
 | `401` | MCP endpoint only (`{redline.path}/api/mcp`): `{ "message": ... }` alongside laravel/mcp's `WWW-Authenticate` Bearer challenge - the API surface never answers a browser fetch with 401 (contract v3) |
 | `404` | not found, including parent/child mismatch on nested routes and missing media rows |
 | `409` | **duplicate media** - `{ "message": "Screenshot already exists for this report." }` / `{ "message": "Video already exists for this report." }` (one media per report) |
 | `422` | validation / grammar - never a silent ignore: unknown or non-whitelisted group, target, operator, or attribute; invalid operator for a field; `per_page` outside 1–100; `page` < 1; unknown status/group; unknown priority value; unknown due state; two `group_by` columns; last-admin protection on user endpoints |
-| `429` | rate limit - `redline-auth`, `redline-bootstrap`, or `redline-guest`; response includes `Retry-After` |
+| `429` | rate limit - `redline-auth` or `redline-bootstrap`; response includes `Retry-After` |
 
 Grammar-specific guarantees (from `ResourceQuery`): violations are collected across the
 whole request into one 422; excluded parameter groups 422 rather than being dropped;

@@ -557,3 +557,54 @@ it('denies the request with 403 and the error marker when no token is provided',
         ->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated']);
 });
+
+// ---------------------------------------------------------------------------
+// Guest - read reach is the guest's own rows
+// ---------------------------------------------------------------------------
+
+it('lists and views only its own reports for a guest', function () {
+    $guest = makeUser('guest');
+    $other = storeReport();
+    $own = storeReport(['author_id' => $guest['id']]);
+    $headers = ['Authorization' => 'Bearer '.makeAuthToken($guest)];
+
+    $ids = collect($this->getJson('/redline/api/report', $headers)->assertStatus(200)->json('data'))->pluck('id')->all();
+    expect($ids)->toContain($own)->not->toContain($other);
+
+    // A caller cannot lift the scope with the mine filter.
+    $ids = collect($this->getJson('/redline/api/report?filter[mine]=0', $headers)->assertStatus(200)->json('data'))->pluck('id')->all();
+    expect($ids)->toContain($own)->not->toContain($other);
+
+    $this->getJson("/redline/api/report/{$own}", $headers)->assertStatus(200);
+    $this->getJson("/redline/api/report/{$other}", $headers)->assertStatus(403);
+});
+
+it('cannot widen its own-report scope with mine filter variants', function () {
+    $guest = makeUser('guest');
+    $other = storeReport();
+    $own = storeReport(['author_id' => $guest['id']]);
+    $headers = ['Authorization' => 'Bearer '.makeAuthToken($guest)];
+
+    // An operator the mine target does not declare is a parse error, not a lift.
+    $this->getJson('/redline/api/report?filter[mine:exists]=1', $headers)->assertStatus(422);
+
+    // The dotted form resolves to the mine resolver, which still pins the author.
+    $ids = collect($this->getJson("/redline/api/report?filter[mine.id]={$other}", $headers)
+        ->assertStatus(200)
+        ->json('data'))->pluck('id')->all();
+
+    expect($ids)->toContain($own)->not->toContain($other);
+});
+
+it('aggregates only its own rows for a guest, including the group_by form', function () {
+    $guest = makeUser('guest');
+    storeReport(['author_id' => $guest['id'], 'location' => '/page', 'status' => 'new']);
+    storeReport(['author_id' => $guest['id'], 'location' => '/page', 'status' => 'resolved']);
+    storeReport(['location' => '/other-page', 'status' => 'new']);
+
+    $body = $this->getJson('/redline/api/report/aggregate?aggregate[location:count]&group_by[]=status', [
+        'Authorization' => 'Bearer '.makeAuthToken($guest),
+    ])->assertStatus(200)->json();
+
+    expect($body['location']['count'])->toBe(['/page' => ['new' => 1, 'resolved' => 1]]);
+});

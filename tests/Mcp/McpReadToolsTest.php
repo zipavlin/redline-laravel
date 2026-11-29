@@ -86,6 +86,18 @@ it('mine scopes to the synthetic request user only', function () {
     expect(array_column($developerRows, 'id'))->toBe([$dev->id]);
 });
 
+it('report list returns only a guest\'s own rows', function () {
+    $guest = makeMcpCallerUser('guest');
+    $developer = makeMcpCallerUser('developer');
+
+    $own = createMcpReport($guest);
+    createMcpReport($developer);
+
+    $rows = mcpToolPayload(mcpToolRun(ReportListTool::class, [], $guest))['data'];
+
+    expect(array_column($rows, 'id'))->toBe([$own->id]);
+});
+
 it('the mine filter without a user fails loudly not as zero rows', function () {
     createMcpReport();
 
@@ -411,30 +423,26 @@ it('user list names an unauthenticated caller instead of matching silently', fun
 it('user list passes the caller role gate like the HTTP list', function () {
     // The list endpoint is open to every authenticated approved identity, and
     // the tool inherits exactly that gate from UserActions::list - so a
-    // reporter gets rows while a guest identity is refused with the shared
-    // forbidden vocabulary, never a 500.
+    // reporter and a guest both get rows, never a 500.
     $reporter = makeMcpCallerUser('reporter');
 
     expect(mcpToolPayload(mcpToolRun(UserListTool::class, [], $reporter))['data'])
         ->toBeArray();
-
-    config(['redline.auth.guest' => true]);
 
     $guest = app(User::class)->firstOrCreate(
         ['email' => 'guest@redline.local'],
         ['name' => 'Guest', 'role' => Role::GUEST],
     );
 
-    $response = mcpToolRun(UserListTool::class, [], $guest);
-
-    expect($response->isError())->toBeTrue()
-        ->and(mcpToolText($response))->toBe('Forbidden.');
+    expect(mcpToolPayload(mcpToolRun(UserListTool::class, [], $guest))['data'])
+        ->toBeArray();
 });
 
 it('comment list shares the HTTP list gate instead of querying behind it', function () {
-    // The rows come from CommentActions::page(), so the tool inherits the same
-    // LIST gate the HTTP list runs: a reporter gets rows, a guest identity is
-    // refused with the shared forbidden vocabulary - never a 500, never rows.
+    // The rows come from CommentActions::page(), so the tool inherits both
+    // gates the HTTP list runs: a reporter gets rows, a guest is refused the
+    // other user's report - and therefore its comments - with the shared
+    // forbidden vocabulary, never a 500, never rows.
     $reporter = makeMcpCallerUser('reporter');
     $report = createMcpReport($reporter);
 
@@ -442,8 +450,6 @@ it('comment list shares the HTTP list gate instead of querying behind it', funct
 
     expect(mcpToolPayload(mcpToolRun(CommentListTool::class, ['report' => $report->id], $reporter))['data'])
         ->toHaveCount(1);
-
-    config(['redline.auth.guest' => true]);
 
     $guest = app(User::class)->firstOrCreate(
         ['email' => 'guest@redline.local'],
@@ -467,8 +473,6 @@ it('screenshot get shares the HTTP view gate instead of reading the row unguarde
     ]);
 
     expect(mcpToolRun(ScreenshotGetTool::class, ['report' => $report->id], $developer)->isError())->toBeFalse();
-
-    config(['redline.auth.guest' => true]);
 
     $guest = app(User::class)->firstOrCreate(
         ['email' => 'guest@redline.local'],

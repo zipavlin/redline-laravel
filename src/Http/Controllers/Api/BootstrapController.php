@@ -24,7 +24,6 @@ class BootstrapController extends Controller
             'version' => 5,
             'features' => RedlineServiceProvider::getFeatures(),
             'capabilities' => [
-                'guest_reporting' => (bool) config('redline.auth.guest', false),
                 'auth' => [
                     'can_login' => $this->auth->canLogin(),
                     'login_mode' => $this->auth->loginMode(),

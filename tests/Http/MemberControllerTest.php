@@ -231,6 +231,47 @@ it('denies a guest removing themselves from a report', function () {
     expect(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(1);
 });
 
+it('denies a guest author assigning members to its own report', function () {
+    $guest = memberUser('Guest Author', 'guest-author@example.com', 'guest');
+    $target = memberUser('Guest Author Target', 'guest-author-target@example.com');
+    $report = app(Report::class)->create([
+        'author_id' => $guest->id,
+        'url' => 'https://staging.example.com/dashboard',
+        'location' => '/dashboard',
+        'body' => 'Guest report.',
+        'status' => 'new',
+    ]);
+
+    $this->postJson(
+        "/redline/api/report/{$report->id}/member",
+        ['user_ids' => [$target->id]],
+        ['Authorization' => 'Bearer '.makeAuthToken($guest->toArray())],
+    )->assertStatus(403);
+
+    expect(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(0);
+});
+
+it('denies a guest author removing a member from its own report', function () {
+    $guest = memberUser('Guest Remover', 'guest-remover@example.com', 'guest');
+    $target = memberUser('Guest Remover Target', 'guest-remover-target@example.com');
+    $report = app(Report::class)->create([
+        'author_id' => $guest->id,
+        'url' => 'https://staging.example.com/dashboard',
+        'location' => '/dashboard',
+        'body' => 'Guest report.',
+        'status' => 'new',
+    ]);
+    $report->members()->attach($target->id);
+
+    $this->deleteJson(
+        "/redline/api/report/{$report->id}/member",
+        ['user_ids' => [$target->id]],
+        ['Authorization' => 'Bearer '.makeAuthToken($guest->toArray())],
+    )->assertStatus(403);
+
+    expect(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(1);
+});
+
 it('rejects a pending user at the middleware - no self-removal', function () {
     ['report' => $report] = memberTarget();
     $pending = app(User::class)->create([

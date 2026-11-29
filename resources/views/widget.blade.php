@@ -1,6 +1,6 @@
 <!-- Redline -->
 {{-- The widget is a Vue Custom Element (Shadow DOM). Only its transport URLs are
-     baked into the HTML; capability flags (features, guest reporting, auth
+     baked into the HTML; capability flags (features, auth
      fields/registration, CSRF names) are fetched from GET /redline/api/bootstrap
      at mount. The stylesheet is compiled into the script and injected into the
      shadow root, so no separate CSS link is needed. --}}

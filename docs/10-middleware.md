@@ -33,7 +33,7 @@ It passes the response through untouched when:
 - the body contains no `</body>` tag.
 
 The injected element's `theme` comes from the `redline_theme` cookie (default
-`dark`); capability flags (features, guest reporting, auth fields, CSRF names)
+`dark`); capability flags (features, auth fields, CSRF names)
 are **not** baked into the element - the widget fetches them from
 `GET /{redline.path}/api/bootstrap` at mount (see
 [11-widget-dashboard](11-widget-dashboard.md)).
@@ -116,19 +116,6 @@ declared as `[RedlineApiAuth::class, RedlineCsrf::class]`). It:
 
 Failures answer per surface (contract v3): on the browser API it is `403 {"message": <as before>, "error": "unauthenticated"}`; on the MCP route `{redline.path}/api/mcp` the denial stays a plain `401 {"message": <as before>}` so laravel/mcp's `AddWwwAuthenticateHeader` decorates it with the `WWW-Authenticate` Bearer challenge. This middleware also carries the contract-v3 anonymous pass-through: a `GET /auth/me` request with NO credentials at all (no cookie, no Bearer) reaches `AuthController::me()`, which answers `200 {"user": null}` - a presented-but-invalid credential is denied before the controller ever runs.
 
-### Guest-mode bypass
-
-When `config('redline.auth.guest')` is enabled, an **anonymous** `POST` to the
-literal path `{redline.path}/api/report` is allowed through without a token and
-attributed to a single shared guest user (`guest@redline.local`), so downstream
-code always has `$request->user()`. Guest submissions are additionally gated by:
-
-- `redline.auth.guest_origins` - when configured, the `Origin` header (or
-  `Referer` fallback) must match the allowlist or the request's own scheme+host,
-  else `403`;
-- the `redline-guest` rate limiter (per-minute, per-IP), applied inline via the
-  `RateLimiter` facade - over the limit returns `429`.
-
 > Everything else with a missing or invalid token gets a `403` with the `error: unauthenticated` marker (contract v3); only the MCP route keeps the plain `401`.
 
 ## RedlineCsrf (double-submit CSRF)
@@ -147,7 +134,7 @@ CSRF:
   (comma-separated) - a foreign `Origin` returns `403` even with a valid token
   in hand, since a browser would never send one.
 
-Bearer-authenticated requests, guest submissions, and safe methods
+Bearer-authenticated requests and safe methods
 (`GET`/`HEAD`/`OPTIONS`) pass through untouched.
 
 ## Framework middleware used by the API
@@ -164,8 +151,6 @@ middleware for rate limiting and link signing (knobs live in
 - `signed` - on `POST auth/reset-password`; the signature is what proves the
   reset link is genuine (the email-verification link validates its signature in
   the controller instead, so it can render a friendly page).
-- `redline-guest` - not a route-level `throttle:` alias; it is enforced inside
-  `RedlineApiAuth` for anonymous report submissions, as described above.
 
 ## Related
 

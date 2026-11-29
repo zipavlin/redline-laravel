@@ -61,12 +61,10 @@ All settings are read from `config/redline.php`, which maps to these env variabl
 | `REDLINE_AUTH_PROVIDER` | `Zipavlin\Redline\Providers\Auth\OpenAuthProvider` | Registration/role model |
 | `REDLINE_AUTH_TOKEN` | `3600` | JWT TTL (seconds) |
 | `REDLINE_AUTH_REMEMBER_TOKEN` | `2592000` | "Remember me" JWT TTL (30 days) |
-| `REDLINE_AUTH_GUEST` | `false` | Allow anonymous report submission |
-| `REDLINE_AUTH_GUEST_ORIGINS` | *(none)* | Comma-separated origins allowed to submit guest reports |
-| `REDLINE_AUTH_GUEST_THROTTLE` | `20` | Guest submissions per minute per IP |
 | `REDLINE_AUTH_ALLOW_SELF_ADMIN` | `false` | Allow public registration to claim admin (off by default) |
 | `REDLINE_AUTH_PIN_REPORTER` | *(none)* | PinAuthProvider: reporter PIN |
 | `REDLINE_AUTH_PIN_DEVELOPER` | *(none)* | PinAuthProvider: developer PIN |
+| `REDLINE_AUTH_PIN_GUEST` | *(none)* | PinAuthProvider: guest PIN |
 | `REDLINE_AUTH_DOMAINS` | *(none)* | DomainAuthProvider: allowed email domains (comma-separated) |
 | `REDLINE_AUTH_THROTTLE` | `10` | Auth endpoints rate limit (per minute per IP) |
 | `REDLINE_BOOTSTRAP_THROTTLE` | `120` | Bootstrap endpoint rate limit (per minute per IP) |
@@ -85,13 +83,13 @@ All settings are read from `config/redline.php`, which maps to these env variabl
 
 ## Auth providers & roles
 
-Roles are **`reporter` / `developer` / `admin`** (plus a shared `guest` identity for
-guest-mode submissions). How roles are claimed depends on the auth provider:
+Roles are **`reporter` / `developer` / `admin`**, plus **`guest`** - a least-rights role
+scoped to the reports it authored. How roles are claimed depends on the auth provider:
 
 | Provider | How users get in | Role selection |
 |---|---|---|
 | `OpenAuthProvider` (default) | Anyone can register | Free choice (admin excluded unless `REDLINE_AUTH_ALLOW_SELF_ADMIN=true`) |
-| `PinAuthProvider` | Anyone can register with a PIN | PIN decides: reporter PIN → reporter, developer PIN → developer; role selector hidden |
+| `PinAuthProvider` | Anyone can register with a PIN | PIN decides: reporter PIN → reporter, developer PIN → developer, guest PIN → guest; role selector hidden |
 | `DomainAuthProvider` | Registration limited to `REDLINE_AUTH_DOMAINS` (+ email verification) | Provider-defined |
 | `ApprovalAuthProvider` | Self-register, then admin approves | Pending until approved |
 | `ClosedAuthProvider` | No self-registration - admin creates users | Admin assigns |
@@ -354,8 +352,9 @@ Eloquent models on a dedicated SQLite connection at
   publishing and artisan commands remain available for operational use.
 - JWT auth cookie is **HttpOnly** (JS can never read it) and never returned in JSON
   bodies; **double-submit CSRF** via the `redline_csrf` cookie + `X-Redline-CSRF` header.
-- Guest reporting is opt-in (`REDLINE_AUTH_GUEST`) with configured-origin checks and a
-  per-IP throttle; `REDLINE_ALLOWED_ORIGINS` is the reverse-proxy escape hatch.
+- Guest reports are authored by a signed-in `guest` account (claimed with the PinAuthProvider
+  guest PIN) and scoped to its own rows; there is no login-less submission path.
+  `REDLINE_ALLOWED_ORIGINS` is the reverse-proxy escape hatch for the CSRF Origin check.
 - Uploaded files are renamed to `{ulid}.{ext}` (original names discarded) and served
   **only through a controller**, never via public URLs.
 - Report/comment bodies are sanitized with `htmlpurifier`.

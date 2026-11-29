@@ -70,11 +70,6 @@ return [
         // Default: 2592000 (30 days).
         'remember_token' => env('REDLINE_AUTH_REMEMBER_TOKEN', 2592000),
 
-        // Guest mode
-        // When true, POST /redline/api/report is open to unauthenticated callers.
-        // Anonymous submissions are attributed to a shared "Guest" user record.
-        'guest' => env('REDLINE_AUTH_GUEST', false),
-
         // Allow self-admin
         // Security default (false): public registration can NEVER create an admin -
         // seed the first admin via `php artisan redline:user`. Set true only on
@@ -84,10 +79,11 @@ return [
 
         // PIN
         // When using PinAuthProvider, specify a PIN per role.
-        // reporter PIN → reporter role; developer PIN → developer role.
+        // reporter PIN → reporter role; developer PIN → developer role; guest PIN → guest role.
         'pin' => [
             'reporter' => env('REDLINE_AUTH_PIN_REPORTER', null),
             'developer' => env('REDLINE_AUTH_PIN_DEVELOPER', null),
+            'guest' => env('REDLINE_AUTH_PIN_GUEST', null),
         ],
 
         // Domain
@@ -111,15 +107,6 @@ return [
         // X-Redline-CSRF header. Bearer-authenticated requests skip CSRF.
         'csrf_cookie' => 'redline_csrf',
         'csrf_header' => 'X-Redline-CSRF',
-
-        // Guest mode hardening
-        // guest_origins: comma-separated widget origins allowed to submit guest
-        // reports. When set, POST /redline/api/report without a token must present
-        // a matching Origin (or Referer) header or the request's own scheme+host.
-        'guest_origins' => env('REDLINE_AUTH_GUEST_ORIGINS', null),
-
-        // Per-minute per-IP rate limit for guest report submissions.
-        'guest_throttle' => env('REDLINE_AUTH_GUEST_THROTTLE', 20),
 
         // Extra origins accepted by the cookie-mutation Origin check (escape hatch
         // for reverse-proxy setups where the request's scheme+host differs from

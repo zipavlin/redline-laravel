@@ -32,7 +32,7 @@ class ScreenshotActions extends Action
      */
     public function get(User $user, Report $report): ?Screenshot
     {
-        $this->assertAllowed($user, Operation::VIEW);
+        $this->assertAllowed($user, Operation::VIEW, $report);
 
         return app(Screenshot::class)
             ->where('report_id', $report->id)
@@ -76,7 +76,7 @@ class ScreenshotActions extends Action
      */
     public function binary(User $user, Report $report, Screenshot $screenshot): ?BinaryFileResponse
     {
-        $this->assertAllowed($user, Operation::VIEW);
+        $this->assertAllowed($user, Operation::VIEW, $report);
         $this->assertRelationship($report, $screenshot);
 
         $plainName = MediaFile::plainName($screenshot->path);

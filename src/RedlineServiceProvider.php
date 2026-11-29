@@ -82,12 +82,6 @@ class RedlineServiceProvider extends ServiceProvider
             (int) env('REDLINE_AUTH_THROTTLE', 10)
         )->by($request->ip()));
 
-        // Rate limiter for guest report submissions (anonymous POST /report).
-        // Per-minute, per-IP; limit comes from redline.auth.guest_throttle.
-        RateLimiter::for('redline-guest', fn (Request $request) => Limit::perMinute(
-            (int) config('redline.auth.guest_throttle', 20)
-        )->by($request->ip()));
-
         // Rate limiter for the public bootstrap endpoint (widget/dashboard boot).
         // Generous per-IP limit because the widget fetches it on every host page load;
         // env knob: REDLINE_BOOTSTRAP_THROTTLE. Do NOT reuse redline-auth (too tight).

@@ -191,13 +191,13 @@ class User extends Model
 
     public function can(Operation $operation, null|Report|Comment $model = null): bool
     {
-        // The central anonymous submitter files a report and nothing else, so
-        // a comment model must not widen its scope.
-        $resource = $model instanceof Comment && ! Abilities::isGuestSubmission($this) ? 'comment' : 'report';
+        $resource = $model instanceof Comment ? 'comment' : 'report';
 
         return match ($operation) {
-            Operation::LIST => Abilities::allows($this, $resource, 'list'),
-            Operation::VIEW => Abilities::allows($this, $resource, 'view'),
+            // A collection read is a capability; the row scope (`own`) is
+            // applied by the query the caller builds.
+            Operation::LIST => Abilities::reach($this, $resource, 'list') !== 'none',
+            Operation::VIEW => Abilities::allows($this, $resource, 'view', $model?->author_id),
             Operation::CREATE => Abilities::allows($this, $resource, 'create'),
             Operation::EDIT => Abilities::allows($this, $resource, 'edit_body', $model?->author_id),
             // A delete always names its row; no row, nothing to delete.

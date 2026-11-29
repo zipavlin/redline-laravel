@@ -19,8 +19,8 @@ use Zipavlin\Redline\Support\Origin;
  *   - an Origin header, when present, must match the request's scheme+host or
  *     redline.auth.allowed_origins, otherwise 403 (defense-in-depth).
  *
- * Bearer-authenticated requests, guest submissions, and safe methods
- * (GET/HEAD/OPTIONS) pass through untouched.
+ * Bearer-authenticated requests and safe methods (GET/HEAD/OPTIONS) pass
+ * through untouched.
  */
 class RedlineCsrf
 {

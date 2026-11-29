@@ -184,8 +184,7 @@ function makeMcpCallerUser(string $role = 'developer'): User
 
 /**
  * A report created through the standard payload, attributed to `$author`
- * when given (attribute_id stays NULL otherwise - same shape as a guest
- * submission).
+ * when given (attribute_id stays NULL otherwise).
  */
 function createMcpReport(?User $author = null, array $overrides = []): Report
 {

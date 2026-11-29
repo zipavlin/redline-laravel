@@ -121,6 +121,17 @@ it('forbids a reporter from setting a due date on a report they do not own', fun
         ->assertStatus(403);
 });
 
+it('forbids a guest from setting a due date even on its own report', function () {
+    $guest = makeUser('guest');
+    $id = createReportForDueAt(null, $guest['id']);
+
+    $this->patchJson("/redline/api/report/{$id}/due_at", ['due_at' => '2026-10-07T09:00:00Z'], [
+        'Authorization' => 'Bearer '.makeAuthToken($guest),
+    ])->assertStatus(403);
+
+    expect(app(Report::class)->find($id)->due_at)->toBeNull();
+});
+
 // ---------------------------------------------------------------------------
 // Validation / not found
 // ---------------------------------------------------------------------------
@@ -178,14 +189,4 @@ it('normalizes an offset timestamp to UTC on the wire and in storage', function 
 
     expect(Carbon::parse($body['due_at'])->equalTo($expected))->toBeTrue()
         ->and($raw)->toBe('2026-10-10 12:00:00');
-});
-
-it('accepts a due date on a guest submission', function () {
-    config(['redline.auth.guest' => true]);
-
-    $body = $this->postJson('/redline/api/report', makeReportData(['due_at' => '2026-12-01T10:00:00Z']))
-        ->assertStatus(201)
-        ->json();
-
-    expect(Carbon::parse($body['due_at'])->equalTo(Carbon::parse('2026-12-01T10:00:00Z')))->toBeTrue();
 });

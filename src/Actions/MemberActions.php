@@ -101,7 +101,7 @@ class MemberActions extends Action
      * Reject the whole request when any id does not resolve to a user eligible to
      * be a member, rather than silently skipping it - a partial attach would hide
      * a client bug. Pending accounts are not eligible (they cannot log in), and
-     * neither are guests (they exist only to file anonymous reports).
+     * neither are guests (a guest is never a member candidate).
      *
      * @param  array<int, string>  $userIds
      */

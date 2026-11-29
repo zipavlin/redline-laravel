@@ -27,9 +27,13 @@ class CommentActions extends Action
      */
     public function list(Request $request, Report $report): array
     {
-        if (! Abilities::allows($this->requestUser($request), 'comment', 'list')) {
+        $user = $this->requestUser($request);
+
+        if (! Abilities::allows($user, 'comment', 'list')) {
             throw new ForbiddenAction;
         }
+
+        $this->assertReportView($user, $report);
 
         return $this->query($report)->get()->toArray();
     }
@@ -47,6 +51,8 @@ class CommentActions extends Action
         if (! Abilities::allows($user, 'comment', 'list')) {
             throw new ForbiddenAction;
         }
+
+        $this->assertReportView($user, $report);
 
         return $this->query($report)->orderBy('id')->paginate($perPage, page: $page);
     }
@@ -79,6 +85,8 @@ class CommentActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertReportView($user, $report);
+
         $validated = Validator::make($payload, self::createRules())->validate();
 
         $comment = app(Comment::class)->create([
@@ -103,6 +111,8 @@ class CommentActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertReportView($user, $report);
+
         $this->assertRelationship($report, $comment);
 
         $validated = Validator::make($payload, ['body' => ['required', 'string']])->validate();
@@ -123,9 +133,22 @@ class CommentActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertReportView($user, $report);
+
         $this->assertRelationship($report, $comment);
 
         $comment->delete();
+    }
+
+    /**
+     * Comment reach rides the report: a caller who cannot view the report sees
+     * none of its comments on any surface.
+     */
+    private function assertReportView(?User $user, Report $report): void
+    {
+        if (! Abilities::allows($user, 'report', 'view', $report->author_id)) {
+            throw new ForbiddenAction;
+        }
     }
 
     /**

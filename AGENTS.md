@@ -29,7 +29,7 @@ Composer package `zipavlin/redline` — the Laravel backend for Redline: REST AP
 
 ## Conventions that differ from defaults
 
-- Auth tokens are delivered exclusively as an HttpOnly cookie `redline_token` — never in JSON bodies; state-changing cookie-authenticated requests echo the non-HttpOnly `redline_csrf` cookie in `X-Redline-CSRF` (Bearer-authenticated requests skip CSRF). Signing secret is HS256 over `config('app.key')`, decoded when `base64:`-prefixed; `token_version` bumps invalidate outstanding JWTs. Guest mode is config-gated per origin (`REDLINE_AUTH_GUEST`, `REDLINE_AUTH_GUEST_ORIGINS`, `REDLINE_AUTH_GUEST_THROTTLE`).
+- Auth tokens are delivered exclusively as an HttpOnly cookie `redline_token` — never in JSON bodies; state-changing cookie-authenticated requests echo the non-HttpOnly `redline_csrf` cookie in `X-Redline-CSRF` (Bearer-authenticated requests skip CSRF). Signing secret is HS256 over `config('app.key')`, decoded when `base64:`-prefixed; `token_version` bumps invalidate outstanding JWTs.
 - MCP API tokens are `rlm_` + 40 hex, sha-256-hashed in `redline_tokens`; issued only by `redline:mcp`; refused for pending/guest users; a token whose stored snapshot no longer matches is 401; cookie-source `rlm_` values are rejected outright.
 - Tests: each test gets a fresh in-memory SQLite database (Orchestra Testbench), `tests/TestCase.php` re-wires pluggable providers/views/storage, helpers in `tests/Pest.php`, `tests/ArchTest.php` bans `dd/dump/ray` globally.
 
@@ -219,14 +219,15 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
   Cookie attrs: `REDLINE_COOKIE_SECURE` (default `true`), `REDLINE_COOKIE_SAME_SITE`
   (default `lax`), `REDLINE_COOKIE_DOMAIN`.
 - `token_version` bump invalidates all outstanding JWTs (logout / password change).
-- Guest mode: `REDLINE_AUTH_GUEST` (default `false`), `REDLINE_AUTH_GUEST_ORIGINS`
-  (configured-origin check), `REDLINE_AUTH_GUEST_THROTTLE` (default 20/min per IP),
-  `REDLINE_ALLOWED_ORIGINS` escape hatch for reverse-proxy setups.
+- Guest role: the least-rights approved identity, scoped to its own reports by the
+  shared action layer (`ReportActions::scopedRequest`); minted only by the PinAuthProvider
+  guest PIN (`REDLINE_AUTH_PIN_GUEST` / `redline.auth.pin.guest`). `REDLINE_ALLOWED_ORIGINS`
+  stays the reverse-proxy escape hatch for the CSRF Origin check.
 - `REDLINE_AUTH_ALLOW_SELF_ADMIN` default `false` - public registration can never create
   an admin; seed the first admin via `php artisan redline:user`. The first developer to
   register is auto-promoted to admin when no admin exists.
 - Rate limiters: `redline-auth` (`REDLINE_AUTH_THROTTLE`, default 10/min/IP),
-  `redline-guest`, `redline-bootstrap` (`REDLINE_BOOTSTRAP_THROTTLE`, default 120/min/IP),
+  `redline-bootstrap` (`REDLINE_BOOTSTRAP_THROTTLE`, default 120/min/IP),
   `redline-mcp-ip` (`REDLINE_MCP_IP_THROTTLE`, 240/min/IP pre-auth flood control) and
   `redline-mcp` (`REDLINE_MCP_THROTTLE`, 120/min keyed `user id ?? IP`, post-auth)
 
@@ -268,7 +269,7 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
 ### Bootstrap endpoint
 
 `GET /{path}/api/bootstrap` - public, rate-limited, no auth/CSRF. Returns `version`,
-`features`, `capabilities` (guest reporting, auth provider flags: can_login, can_register,
+`features`, `capabilities` (auth provider flags: can_login, `login_mode`, can_register,
 fields, can_select_role, requires_approval, requires_email_verification, mail.configured)
 and the CSRF cookie/header names. Capability flags come from bootstrap at mount, **not**
 from element attributes.

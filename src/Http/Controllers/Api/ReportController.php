@@ -55,7 +55,7 @@ class ReportController extends Controller
         // Validate the READ first - the VIEW gate and the include[] grammar run
         // before the acknowledge below, so a request that is refused or 422s can
         // never leave the status write behind.
-        $query = $this->actions->includeQuery($request, $user);
+        $query = $this->actions->includeQuery($request, $user, $report);
 
         if (Abilities::shouldAutoAcknowledge($user, $report)) {
             $report = $this->actions->updateStatus($report, $user, Status::NOTICED->value);
@@ -69,7 +69,7 @@ class ReportController extends Controller
     /**
      * POST /redline/api/report
      *
-     * Submit a new report. Guest mode → attribute to shared Guest user.
+     * Submit a new report.
      */
     public function store(Request $request): JsonResponse
     {

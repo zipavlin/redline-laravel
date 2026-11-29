@@ -53,16 +53,10 @@ it('advertises no features when none are enabled', function () {
 // Capabilities
 // ---------------------------------------------------------------------------
 
-it('reports guest_reporting false by default and true when enabled', function () {
+it('carries no guest_reporting capability', function () {
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
-        ->assertJsonPath('capabilities.guest_reporting', false);
-
-    config(['redline.auth.guest' => true]);
-
-    $this->getJson('/redline/api/bootstrap')
-        ->assertStatus(200)
-        ->assertJsonPath('capabilities.guest_reporting', true);
+        ->assertJsonMissingPath('capabilities.guest_reporting');
 });
 
 it('exposes OpenAuthProvider capabilities', function () {

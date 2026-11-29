@@ -43,17 +43,17 @@ class ReportActions extends Action
 
     /**
      * The grammar-driven collection read (HTTP GET /report, MCP report_list):
-     * paginated / sorted / filtered, shaped by `include[]`. All authenticated
-     * roles see all reports (no ownership scoping) unless `filter[mine]=1` is
-     * sent. The caller's user is read from the request itself - MCP tools pass
-     * a synthetic request carrying their authenticated caller (see
-     * Mcp\Concerns\CanBuildQueryRequests).
+     * paginated / sorted / filtered, shaped by `include[]`. A role whose list
+     * cell is `own` (the guest) sees only its own reports; every other role
+     * sees all of them unless `filter[mine]=1` is sent. The caller's user is
+     * read from the request itself - MCP tools pass a synthetic request
+     * carrying their authenticated caller (see Mcp\Concerns\CanBuildQueryRequests).
      */
     public function list(Request $request): array
     {
         $this->assertAllowed($this->requestUser($request), Operation::LIST);
 
-        return Report::resourceQuery($request)
+        return Report::resourceQuery($this->scopedRequest($request))
             ->use(QueryCapability::FILTER, QueryCapability::INCLUDE, QueryCapability::SORT, QueryCapability::PAGINATE)
             ->parse()
             ->list();
@@ -67,10 +67,28 @@ class ReportActions extends Action
     {
         $this->assertAllowed($this->requestUser($request), Operation::LIST);
 
-        return Report::resourceQuery($request)
+        return Report::resourceQuery($this->scopedRequest($request))
             ->use(QueryCapability::FILTER, QueryCapability::AGGREGATE, QueryCapability::GROUP)
             ->parse()
             ->aggregate();
+    }
+
+    /**
+     * A collection read's base filter: when the caller's list cell is `own`
+     * its rows are scoped through the grammar's existing mine filter, so HTTP
+     * and MCP cannot diverge. The grammar's own `mine` resolver enforces the
+     * same author predicate, so a caller-sent mine variant cannot widen it.
+     */
+    private function scopedRequest(Request $request): Request
+    {
+        if (Abilities::reach($this->requestUser($request), 'report', 'list') === 'own') {
+            $request->query->set('filter', array_merge(
+                (array) $request->query('filter', []),
+                ['mine' => '1'],
+            ));
+        }
+
+        return $request;
     }
 
     /**
@@ -84,7 +102,7 @@ class ReportActions extends Action
      */
     public function get(Request $request, Report $report): array
     {
-        return $this->includeQuery($request, $this->requestUser($request))->hydrate($report);
+        return $this->includeQuery($request, $this->requestUser($request), $report)->hydrate($report);
     }
 
     /**
@@ -94,9 +112,9 @@ class ReportActions extends Action
      * that is refused or 422s on `include[]` must never leave that write
      * behind.
      */
-    public function includeQuery(Request $request, User $user): ResourceQuery
+    public function includeQuery(Request $request, User $user, Report $report): ResourceQuery
     {
-        $this->assertAllowed($user, Operation::VIEW);
+        $this->assertAllowed($user, Operation::VIEW, $report);
 
         return Report::resourceQuery($request)
             ->use(QueryCapability::INCLUDE)

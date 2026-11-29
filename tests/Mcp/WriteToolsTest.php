@@ -200,6 +200,20 @@ it('comment_create appends a sanitized comment for its user', function () {
         ->and($comment->body)->toBe(HtmlSanitizer::clean('Details in <em>this</em> link <script>boom()</script>'));
 });
 
+it('comment_create rides the report view gate', function () {
+    config(['redline.features' => ['comments']]);
+
+    $guest = makeMcpCallerUser('guest');
+    $otherReport = createMcpReport(makeMcpCallerUser('reporter'));
+    $ownReport = createMcpReport($guest);
+
+    $response = mcpToolRun(CommentCreateTool::class, ['report' => $otherReport->id, 'body' => 'nope'], $guest);
+    expect(mcpToolText($response))->toBe('Forbidden.');
+
+    $payload = mcpToolPayload(mcpToolRun(CommentCreateTool::class, ['report' => $ownReport->id, 'body' => 'Mine.'], $guest));
+    expect(app(Comment::class)->find($payload['id'])->report_id)->toBe($ownReport->id);
+});
+
 it('comment_create rejects a missing body actionably', function () {
     config(['redline.features' => ['comments']]);
 

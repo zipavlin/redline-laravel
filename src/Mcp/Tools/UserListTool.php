@@ -69,8 +69,9 @@ class UserListTool extends Tool
 
         try {
             // The shared grammar-driven listing HTTP GET /user runs, with the
-            // caller's role gate - a caller UserActions rejects (a guest, for
-            // instance) surfaces the forbidden error, never a 500.
+            // caller's role gate - every approved caller, a guest included,
+            // gets rows; a caller UserActions rejects surfaces the forbidden
+            // error, never a 500.
             $listing = $this->actions->list($this->queryRequest($this->rowsQuery($user, $mcp->all()), $user));
         } catch (ForbiddenAction $exception) {
             return Response::error($exception->getMessage());

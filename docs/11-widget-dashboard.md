@@ -39,7 +39,7 @@ Only transport URLs and the CSRF cookie name are baked into the HTML:
 - `theme` - from the `redline_theme` cookie, default `dark`.
 - `csrf` - the double-submit CSRF cookie name (`redline.auth.csrf_cookie`, default `redline_csrf`).
 
-Capability flags (features, guest reporting, auth fields/registration, CSRF names) are **not** attributes - the widget fetches them from [bootstrap](#bootstrap-endpoint) at mount. The stylesheet is compiled into the script and injected into the shadow root, so no separate CSS link is needed.
+Capability flags (features, auth fields/registration, CSRF names) are **not** attributes - the widget fetches them from [bootstrap](#bootstrap-endpoint) at mount. The stylesheet is compiled into the script and injected into the shadow root, so no separate CSS link is needed.
 
 ## Dashboard
 
@@ -84,9 +84,9 @@ php artisan vendor:publish --tag=redline-assets
 
 The payload (`src/Http/Controllers/Api/BootstrapController.php`):
 
-- `version` - manifest version (`2`).
+- `version` - manifest version (`5`).
 - `features` - enabled features (screenshots/videos/comments/mcp/walkthrough/diagnostics).
-- `capabilities` - `guest_reporting`, `auth` (`can_login`, `can_register`, `fields`, `can_select_role`, `requires_approval`, `requires_email_verification`), `mail.configured`.
+- `capabilities` - `auth` (`can_login`, `login_mode`, `can_register`, `fields`, `can_select_role`, `requires_approval`, `requires_email_verification`), `mail.configured`.
 - `csrf` - the `cookie` and `header` names for double-submit CSRF.
 
 No secrets or request data - only capability flags and config names.

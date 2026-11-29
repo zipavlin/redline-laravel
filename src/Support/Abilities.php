@@ -37,20 +37,20 @@ final class Abilities
      * role -> resource -> action -> scope: `all` is every row, `own` is the
      * caller's own row (the author), `none` denies. Every action is listed for
      * every role, so the inventory is closed and an unlisted pair is a bug.
-     * The guest column mirrors the reporter's: the shared anonymous submitter
-     * is stopped by isGuestSubmission(), and a guest-role account outside
-     * guest mode is an ordinary non-developer identity - today's behaviour,
-     * kept intact.
+     * The guest is the least-rights identity: it reads, edits, moves pins,
+     * attaches media and deletes only its own reports, and holds no status,
+     * member, priority or due-date control. Its comment reach is bounded by
+     * the report view gate (see CommentActions).
      *
      * @var array<string, array<string, array<string, string>>>
      */
     private const MAP = [
         'guest' => [
             'report' => [
-                'list' => 'all', 'view' => 'all', 'create' => 'all',
+                'list' => 'own', 'view' => 'own', 'create' => 'all',
                 'edit_body' => 'own', 'delete' => 'own',
-                'set_status' => 'own', 'move_pin' => 'own', 'assign_members' => 'own',
-                'assign_priority' => 'own', 'assign_due_at' => 'own', 'attach_media' => 'own',
+                'set_status' => 'none', 'move_pin' => 'own', 'assign_members' => 'none',
+                'assign_priority' => 'none', 'assign_due_at' => 'none', 'attach_media' => 'own',
             ],
             'comment' => [
                 'list' => 'all', 'view' => 'all', 'create' => 'all',
@@ -118,11 +118,6 @@ final class Abilities
      */
     public static function allows(?User $user, string $resource, string $action, ?string $authorId = null): bool
     {
-        if (self::isGuestSubmission($user)) {
-            // The shared submitter files a report and nothing else.
-            return $resource === 'report' && $action === 'create';
-        }
-
         if ($user === null || ! self::isApproved($user)) {
             return false;
         }
@@ -135,11 +130,26 @@ final class Abilities
     }
 
     /**
+     * The rows a cell reaches for this caller: `all`, `own` or `none`. A
+     * collection read uses this instead of allows() - `own` still permits the
+     * read, and the caller scopes the query to the same rows an author check
+     * would admit.
+     */
+    public static function reach(?User $user, string $resource, string $action): string
+    {
+        if ($user === null || ! self::isApproved($user)) {
+            return 'none';
+        }
+
+        return self::scopeFor($user->role, $resource, $action);
+    }
+
+    /**
      * The Operation::UPDATE rollup: allowing any of the report write actions
      * allows the coarse update.
      *
-     * shortcut: the six cells share one scope today; a future divergence has
-     * to revisit this rollup instead of silently widening or narrowing it.
+     * shortcut: the rollup answers only "may update at all"; each write still
+     * re-checks its own cell, because the guest row mixes own and none.
      */
     public static function allowsUpdate(?User $user, ?string $authorId = null): bool
     {
@@ -150,17 +160,6 @@ final class Abilities
         }
 
         return false;
-    }
-
-    /**
-     * The shared anonymous submitter: the guest role while guest reporting is
-     * enabled. It may only file a report, whatever surface is asking.
-     */
-    public static function isGuestSubmission(?User $user): bool
-    {
-        return $user !== null
-            && $user->role === Role::GUEST
-            && (bool) config('redline.auth.guest', false);
     }
 
     /**
@@ -177,9 +176,7 @@ final class Abilities
     }
 
     /**
-     * The guest role fact, whatever guest mode is doing. Distinct from
-     * isGuestSubmission(), which is the shared anonymous submitter and only
-     * exists while guest reporting is enabled.
+     * The guest role fact.
      */
     public static function isGuest(?User $user): bool
     {
@@ -187,7 +184,7 @@ final class Abilities
     }
 
     /**
-     * A member candidate: approved and not the shared guest identity.
+     * A member candidate: approved and not a guest.
      */
     public static function isEligibleMember(?User $user): bool
     {

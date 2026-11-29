@@ -179,6 +179,17 @@ it('forbids a reporter from changing a report they do not own', function () {
         ->assertStatus(403);
 });
 
+it('forbids a guest from setting status even on its own report', function () {
+    $guest = makeUser('guest');
+    $id = createReportForStatus('new', $guest['id']);
+
+    $this->patchJson("/redline/api/report/{$id}/status", ['status' => 'progress'], [
+        'Authorization' => 'Bearer '.makeAuthToken($guest),
+    ])->assertStatus(403);
+
+    expect(app(Report::class)->find($id)->status)->toBe('new');
+});
+
 // ---------------------------------------------------------------------------
 // Not found / validation
 // ---------------------------------------------------------------------------

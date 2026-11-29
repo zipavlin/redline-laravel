@@ -249,3 +249,28 @@ it('returns 404 when the comment belongs to a different report than the URL pare
         ['Authorization' => 'Bearer '.makeAuthToken($author)],
     )->assertStatus(404);
 });
+
+// ---------------------------------------------------------------------------
+// Reach - comments ride their report
+// ---------------------------------------------------------------------------
+
+it('denies a guest the comments of another users report and allows its own', function () {
+    $guest = makeUser('guest');
+    $otherReport = createReportForComment();
+    $ownReport = app(Report::class)->create([
+        'author_id' => $guest['id'],
+        'url' => 'https://example.com/',
+        'location' => '/',
+        'body' => 'Guest report.',
+        'status' => 'new',
+    ]);
+    $headers = ['Authorization' => 'Bearer '.makeAuthToken($guest)];
+
+    $this->getJson("/redline/api/report/{$otherReport['id']}/comment", $headers)->assertStatus(403);
+    $this->postJson("/redline/api/report/{$otherReport['id']}/comment", ['body' => 'nope'], $headers)->assertStatus(403);
+
+    $this->postJson("/redline/api/report/{$ownReport->id}/comment", ['body' => 'Mine.'], $headers)->assertStatus(201);
+    $this->getJson("/redline/api/report/{$ownReport->id}/comment", $headers)
+        ->assertStatus(200)
+        ->assertJsonCount(1);
+});

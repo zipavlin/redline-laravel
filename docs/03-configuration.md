@@ -23,16 +23,14 @@ Every key in `config/redline.php` and the env var that backs it:
 | `REDLINE_AUTH_PROVIDER` | `Zipavlin\Redline\Providers\Auth\OpenAuthProvider` | Auth provider class deciding how users register and claim roles. See the [Authentication chapter](05-authentication.md). |
 | `REDLINE_AUTH_TOKEN` | `3600` | JWT TTL in seconds (1 hour). |
 | `REDLINE_AUTH_REMEMBER_TOKEN` | `2592000` | JWT TTL in seconds when "Remember me" is selected at login (30 days). |
-| `REDLINE_AUTH_GUEST` | `false` | When `true`, `POST /redline/api/report` accepts unauthenticated submissions, attributed to a shared guest user. |
 | `REDLINE_AUTH_ALLOW_SELF_ADMIN` | `false` | Security default: public registration can **never** create an admin; seed the first admin via `php artisan redline:user`. Set `true` only on trusted internal networks to let the first developer bootstrap the admin account. |
 | `REDLINE_AUTH_PIN_REPORTER` | *(none)* | `PinAuthProvider`: PIN that grants the `reporter` role. |
 | `REDLINE_AUTH_PIN_DEVELOPER` | *(none)* | `PinAuthProvider`: PIN that grants the `developer` role. |
+| `REDLINE_AUTH_PIN_GUEST` | *(none)* | `PinAuthProvider`: PIN that grants the `guest` role. |
 | `REDLINE_AUTH_DOMAINS` | *(none)* | `DomainAuthProvider`: comma-separated allowed email domains for registration. |
 | `REDLINE_COOKIE_SECURE` | `true` | `Secure` flag on the auth and CSRF cookies. |
 | `REDLINE_COOKIE_SAME_SITE` | `lax` | `SameSite` attribute on the auth and CSRF cookies. |
 | `REDLINE_COOKIE_DOMAIN` | *(none)* | Cookie domain override (default: host-app behavior). |
-| `REDLINE_AUTH_GUEST_ORIGINS` | *(none)* | Comma-separated widget origins allowed to submit guest reports. When set, an anonymous `POST /redline/api/report` must present a matching `Origin` (or `Referer`) header or the request's own scheme+host. |
-| `REDLINE_AUTH_GUEST_THROTTLE` | `20` | Per-minute per-IP rate limit for guest report submissions (backs the `redline-guest` limiter). |
 | `REDLINE_ALLOWED_ORIGINS` | *(none)* | Escape hatch for cookie-mutation `Origin` checks behind reverse proxies: comma-separated extra origins accepted when the request's scheme+host differs from the browser-visible origin. |
 | `REDLINE_FEATURES` | *(none)* | Comma-separated features to enable. Every feature is **off** until it is listed. Accepted values are exactly `screenshots, videos, comments, mcp, walkthrough, diagnostics` - see [Feature flags](#feature-flags). |
 
@@ -154,15 +152,14 @@ Cookie attributes, all env-backed (see the main table): `Secure` (`REDLINE_COOKI
 
 ## Rate limiting
 
-Three named limiters serve the HTTP surface, all per-minute per-IP:
+Two named limiters serve the HTTP surface, both per-minute per-IP:
 
 | Limiter | Applied to | Knob | Default |
 |---|---|---|---|
 | `redline-auth` | Login / register / verify endpoints | `REDLINE_AUTH_THROTTLE` (env-only) | 10/min/IP |
-| `redline-guest` | Anonymous `POST /report` submissions (guest mode) | `REDLINE_AUTH_GUEST_THROTTLE` → `redline.auth.guest_throttle` | 20/min/IP |
 | `redline-bootstrap` | Public bootstrap endpoint | `REDLINE_BOOTSTRAP_THROTTLE` (env-only) | 120/min/IP |
 
-The guest limiter is enforced inside `RedlineApiAuth` itself; the other two are registered on the route groups.
+Both are registered on the route groups.
 
 Two more serve the MCP endpoint, in pinned order, per [MCP Server](12-mcp.md):
 

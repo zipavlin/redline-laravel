@@ -108,6 +108,17 @@ it('forbids a reporter from changing a report they do not own', function () {
         ->assertStatus(403);
 });
 
+it('forbids a guest from setting priority even on its own report', function () {
+    $guest = makeUser('guest');
+    $id = createReportForPriority('normal', $guest['id']);
+
+    $this->patchJson("/redline/api/report/{$id}/priority", ['priority' => 'critical'], [
+        'Authorization' => 'Bearer '.makeAuthToken($guest),
+    ])->assertStatus(403);
+
+    expect(app(Report::class)->find($id)->priority)->toBe('normal');
+});
+
 // ---------------------------------------------------------------------------
 // Validation / not found
 // ---------------------------------------------------------------------------
@@ -157,14 +168,4 @@ it('returns 422 when creating with an unknown priority', function () {
     $this->postJson('/redline/api/report', makeReportData(['priority' => 'urgent']), authHeaders('reporter'))
         ->assertStatus(422)
         ->assertJsonValidationErrors(['priority']);
-});
-
-it('accepts an explicit priority on a guest submission', function () {
-    config(['redline.auth.guest' => true]);
-
-    $body = $this->postJson('/redline/api/report', makeReportData(['priority' => 'high']))
-        ->assertStatus(201)
-        ->json();
-
-    expect($body['priority'])->toBe('high');
 });

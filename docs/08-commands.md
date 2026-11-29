@@ -179,6 +179,7 @@ Next steps:
 | `REDLINE_GUARD_PROVIDER` | always | Guard provider FQCN |
 | `REDLINE_AUTH_PIN_REPORTER` | Pin auth, PIN given | Reporter registration PIN |
 | `REDLINE_AUTH_PIN_DEVELOPER` | Pin auth, PIN given | Developer registration PIN |
+| `REDLINE_AUTH_PIN_GUEST` | Set by hand in `.env` | Guest registration PIN (the wizard does not ask for it) |
 | `REDLINE_AUTH_DOMAINS` | Domain auth | Comma-separated allowed email domains |
 | `REDLINE_GUARD_ALLOWED_IPS` | IP guard, IPs given | Comma-separated allowed IPs |
 | `REDLINE_FEATURES` | always | Comma-separated enabled features (empty = all off) |
@@ -385,7 +386,7 @@ Users are provisioned automatically on first host-application login under Larave
 php artisan redline:user --promote
 ```
 
-Lists every non-admin user (the shared guest identity is never listed) as a multi-select;
+Lists every non-admin user (guest accounts are never listed) as a multi-select;
 each selected user is promoted to **admin**. When there is nothing promotable the command
 prints a message and exits 0, and an empty selection prints
 `No users selected; nothing promoted.` (exit 0):

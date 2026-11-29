@@ -31,7 +31,7 @@ class VideoActions extends Action
      */
     public function get(User $user, Report $report): ?Video
     {
-        $this->assertAllowed($user, Operation::VIEW);
+        $this->assertAllowed($user, Operation::VIEW, $report);
 
         return app(Video::class)->where('report_id', $report->id)->first();
     }
@@ -69,7 +69,7 @@ class VideoActions extends Action
      */
     public function binary(User $user, Report $report, Video $video): ?BinaryFileResponse
     {
-        $this->assertAllowed($user, Operation::VIEW);
+        $this->assertAllowed($user, Operation::VIEW, $report);
         $this->assertRelationship($report, $video);
 
         $plainName = MediaFile::plainName($video->path);
