@@ -6,9 +6,8 @@ use Zipavlin\Redline\Models\Token;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Dispatch/auth matrix for the RedlineApiAuth bearer shape on the MCP route.
- * The JWT path itself is byte-for-byte unchanged and covered by the existing
- * suite - these tests focus on the new `rlm_` API-token dispatch.
+ * Dispatch/auth matrix for the RedlineApiAuth bearer shape on the MCP route,
+ * focused on the `rlm_` API-token path.
  */
 test('a valid rlm_ bearer authenticates an MCP initialize handshake', function () {
     ['token' => $token] = makeApiToken();

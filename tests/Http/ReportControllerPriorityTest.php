@@ -7,14 +7,7 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a report, optionally at an explicit priority, owned by a shared
- * developer (owner identity is irrelevant for developer/admin callers).
- */
+/** Create a report, optionally at an explicit priority, owned by a shared developer (owner identity is irrelevant for developer/admin callers). */
 function createReportForPriority(?string $priority = null, ?string $userId = null): string
 {
     if ($userId === null) {
@@ -51,10 +44,6 @@ function reporterOwningPriorityReport(?string $priority = null): array
 
     return [$id, ['Authorization' => 'Bearer '.makeAuthToken($user)]];
 }
-
-// ---------------------------------------------------------------------------
-// Setting priority
-// ---------------------------------------------------------------------------
 
 it('lets a developer set each of the four priority levels', function (string $priority) {
     $id = createReportForPriority();
@@ -97,10 +86,6 @@ it('returns the fresh row without disturbing other fields', function () {
 
 // The priority response's system projection is swept by ReportSystemProjectionTest.
 
-// ---------------------------------------------------------------------------
-// Authorization
-// ---------------------------------------------------------------------------
-
 it('forbids a reporter from changing a report they do not own', function () {
     $id = createReportForPriority('normal'); // owned by dev@example.com
 
@@ -118,10 +103,6 @@ it('forbids a guest from setting priority even on its own report', function () {
 
     expect(app(Report::class)->find($id)->priority)->toBe('normal');
 });
-
-// ---------------------------------------------------------------------------
-// Validation / not found
-// ---------------------------------------------------------------------------
 
 it('returns 422 when priority is missing', function () {
     $id = createReportForPriority();
@@ -143,10 +124,6 @@ it('returns 404 when the report ID does not exist', function () {
     $this->patchJson('/redline/api/report/NONEXISTENT_ID/priority', ['priority' => 'high'], authHeaders('developer'))
         ->assertStatus(404);
 });
-
-// ---------------------------------------------------------------------------
-// Defaults on create
-// ---------------------------------------------------------------------------
 
 it('defaults priority to normal when a report is created without one', function () {
     $body = $this->postJson('/redline/api/report', makeReportData(), authHeaders('reporter'))

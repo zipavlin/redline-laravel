@@ -16,18 +16,15 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
- * THE video path (read, upload, binary serve) - verbatim port of
- * VideoController. Same null-outcome contract as ScreenshotActions: a null
- * model reports "not found" / "already exists" through the controller's data
- * envelope; the gates refuse through the shared exceptions.
+ * The video path (read, upload, binary serve); a null result means
+ * "not found" or "already exists", which the controller turns into its envelope.
  */
 class VideoActions extends Action
 {
     public function __construct(private readonly StorageProvider $storage) {}
 
     /**
-     * The report's one video (HTTP GET /report/{report}/video). Null when the
-     * report has none (the controller answers its 404 data envelope).
+     * The report's one video, or null when it has none.
      */
     public function get(User $user, Report $report): ?Video
     {
@@ -37,8 +34,7 @@ class VideoActions extends Action
     }
 
     /**
-     * Upload a WebM for the report (max 50 MB). Null when the report already
-     * has a video (the controller answers its 409 data envelope).
+     * Uploads the report's WebM (max 50 MB); null when it already has one.
      */
     public function store(User $user, Report $report, Request $request): ?Video
     {
@@ -64,8 +60,7 @@ class VideoActions extends Action
     }
 
     /**
-     * Serve the stored WebM file to the caller (HTTP GET
-     * /report/{report}/video/{video}/binary).
+     * Serves the stored WebM file.
      */
     public function binary(User $user, Report $report, Video $video): ?BinaryFileResponse
     {
@@ -81,9 +76,6 @@ class VideoActions extends Action
         return response()->file($this->absolutePath($plainName));
     }
 
-    /**
-     * The absolute path of a video file inside the video directory.
-     */
     public function absolutePath(string $plainName): string
     {
         return $this->storage->videoPath().DIRECTORY_SEPARATOR.$plainName;

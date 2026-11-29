@@ -40,12 +40,9 @@ class EnableCommand extends Command
         return self::SUCCESS;
     }
 
-    // Handlers
-
     /**
-     * The currently enabled set plus/minus the requested toggles, keyed by
-     * feature value. Invalid names throw before anything is written, so a
-     * typo never leaves a half-applied REDLINE_FEATURES behind.
+     * Invalid names throw before anything is written, so a typo never leaves a
+     * half-applied REDLINE_FEATURES behind.
      *
      * @param  array<int, string>  $toEnable
      * @param  array<int, string>  $toDisable
@@ -72,8 +69,8 @@ class EnableCommand extends Command
     }
 
     /**
-     * Writes the target set to REDLINE_FEATURES in enum order and echoes it.
-     * Empty output keeps the key present so the all-off state is explicit.
+     * Writes REDLINE_FEATURES in enum order; an empty value keeps the key
+     * present so the all-off state is explicit.
      *
      * @param  array<string, true>  $enabled
      */

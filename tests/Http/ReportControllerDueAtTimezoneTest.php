@@ -27,14 +27,7 @@ afterEach(function () {
     date_default_timezone_set($this->originalTimezone);
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a report owned by the shared developer, optionally with a deadline
- * given as an RFC3339 instant.
- */
+/** Create a report owned by the shared developer, optionally with a deadline given as an RFC3339 instant. */
 function tzDueAtReport(?string $dueAt = null): string
 {
     $user = app(User::class)->firstOrCreate(
@@ -64,10 +57,6 @@ function tzDueAtRaw(string $id): ?string
 {
     return DB::connection('redline')->table('redline_reports')->where('id', $id)->value('due_at');
 }
-
-// ---------------------------------------------------------------------------
-// Read/serialization: the defect
-// ---------------------------------------------------------------------------
 
 it('serializes a patched deadline as the same UTC instant it stored under a non-UTC app timezone', function () {
     $id = tzDueAtReport();
@@ -111,10 +100,6 @@ it('treats a naive wall-clock string assigned to the model as UTC, not app time'
     expect(tzDueAtRaw($id))->toBe('2026-10-10 14:00:00')
         ->and($report->fresh()->due_at->equalTo(Carbon::parse('2026-10-10T14:00:00Z')))->toBeTrue();
 });
-
-// ---------------------------------------------------------------------------
-// Filter comparison: regression guards (the resolver already compares in UTC)
-// ---------------------------------------------------------------------------
 
 it('matches filter[due]=overdue against the stored UTC instant under a non-UTC app timezone', function () {
     $this->travelTo(Carbon::parse('2026-10-05T12:00:00Z'));

@@ -14,9 +14,8 @@ enum Feature: string
     case DIAGNOSTICS = 'diagnostics';
 
     /**
-     * Features explicitly enabled through config('redline.features'). The
-     * model is additive: a feature is OFF unless its value appears in the
-     * configured list.
+     * Features explicitly enabled through config('redline.features'); additive,
+     * so a feature is off unless its value is listed.
      *
      * @return list<Feature> in enum declaration order, duplicates collapsed
      */
@@ -33,9 +32,8 @@ enum Feature: string
     }
 
     /**
-     * Reject anything that is not a declared feature value with an error that
-     * names the offending value and the valid alternatives - a misconfigured
-     * host must fail loudly, never be silently ignored.
+     * A misconfigured host must fail loudly, naming the offending value and the
+     * valid alternatives, never be silently ignored.
      *
      * @param  list<mixed>  $names
      */

@@ -3,12 +3,12 @@
 namespace Zipavlin\Redline\Support;
 
 /**
- * The page grouping key derived from a report's url: path plus the
- * content-defining query params only, sorted, so one page never fragments
- * into many report groups because of campaign links or param order.
+ * The page grouping key from a report's url: path plus the content-defining
+ * query params only, sorted, so campaign links and param order never fragment
+ * one page into many report groups.
  *
- * Mirrors the widget's getUrlKey() in redline-app/src/core/url.ts - that file
- * is the source of truth ("keep in sync"; the two repos cannot share code).
+ * Mirrors getUrlKey() in redline-app/src/core/url.ts, the source of truth; the
+ * two repos cannot share code.
  */
 final class PageLocation
 {

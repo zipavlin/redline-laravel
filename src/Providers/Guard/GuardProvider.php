@@ -5,19 +5,14 @@ namespace Zipavlin\Redline\Providers\Guard;
 use Illuminate\Http\Request;
 
 /**
- * Controls when the Redline package is active.
- *
- * Override isActive() to use any condition: a feature flag, a request header,
- * an IP allowlist, etc.
- *
- * Bind your implementation via REDLINE_GUARD_PROVIDER in .env or by
- * overriding the 'guard' key in config/redline.php.
+ * Controls when the Redline package is active; bind an implementation via
+ * REDLINE_GUARD_PROVIDER or the 'guard' key in config/redline.php.
  */
 abstract class GuardProvider
 {
     /**
-     * Return true if Redline should be active for the current request / process.
-     * When false, routes, middleware, and widget injection are skipped entirely.
+     * Whether Redline is active for the current request / process; false skips
+     * routes, middleware and widget injection entirely.
      */
     abstract public function isActive(Request $request): bool;
 

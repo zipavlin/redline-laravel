@@ -7,9 +7,6 @@ use Zipavlin\Redline\Contracts\Listable;
 
 class IpGuardProvider extends GuardProvider implements Listable
 {
-    /**
-     * {@inheritDoc}
-     */
     public function isActive(Request $request): bool
     {
         $allowed_ips = str(env('REDLINE_GUARD_ALLOWED_IPS', ''))

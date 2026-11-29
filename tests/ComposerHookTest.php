@@ -5,14 +5,11 @@ use Zipavlin\Redline\ComposerHook;
 use Zipavlin\Redline\Support\UpdateMarker;
 
 /**
- * ComposerHook keeps an installed Redline current from composer runs.
- * composer/composer is not installed here, so Composer's own classes do not
- * exist: the hook duck-types the real event shape - a PackageEvent whose
- * getOperation() carries an UpdateOperation exposing getTargetPackage() - and
- * must decide correctly (and stay silent) without them. Spawn tests inject a
- * fake Process and redirect the writers through the package-private test
- * seams; the cwd is chdir'd into a throwaway fixture root with PHP restoring
- * it afterwards.
+ * composer/composer is not installed here, so Composer's classes do not exist:
+ * the hook duck-types the real event shape (PackageEvent -> getOperation() ->
+ * UpdateOperation::getTargetPackage()) and must decide correctly without them.
+ * Spawn tests inject a fake Process and redirect the writers through the
+ * package-private seams, with the cwd chdir'd into a throwaway fixture root.
  */
 afterEach(function () {
     putenv(ComposerHook::SKIP_ENV);
@@ -23,9 +20,8 @@ afterEach(function () {
 });
 
 /**
- * A stand-in for Composer\Installer\PackageEvent carrying an UpdateOperation
- * whose target package is the named one; a null name models an operation whose
- * target package is null.
+ * A stand-in for Composer's PackageEvent carrying an UpdateOperation; a null
+ * name models an operation whose target package is null.
  */
 function composerPackageEvent(?string $packageName): object
 {
@@ -170,10 +166,6 @@ it('stays silent for an event it cannot interpret', function () {
         ->not->toThrow(Throwable::class);
 });
 
-// ---------------------------------------------------------------------------
-// ensureCurrent - the per-run post-autoload-dump entry
-// ---------------------------------------------------------------------------
-
 /**
  * The suite's cwd - captured at file load, before any test chdir'd into a
  * fixture root - so afterEach can restore it.
@@ -213,8 +205,7 @@ function cleanHookFixtures(): void
 
 /**
  * A stand-in for Symfony Process implementing exactly the calls runUpdate()
- * makes, optionally echoing two streamed chunks and optionally throwing from
- * run().
+ * makes, optionally throwing from run().
  */
 function fakeUpdateProcess(bool $successful, bool $throws = false): object
 {
@@ -257,8 +248,8 @@ function fakeUpdateProcess(bool $successful, bool $throws = false): object
 }
 
 /**
- * Open the in-memory streams the hook writes into and install them through
- * the test seam; also install a fake process factory recording every spawn.
+ * Open the in-memory streams the hook writes into, install them through the
+ * test seam, and install a fake process factory recording every spawn.
  *
  * @param  array<int, array<string, mixed>>  $spawns
  * @return array<string, mixed> out/err stream handles

@@ -3,10 +3,9 @@
 namespace Zipavlin\Redline\Enums;
 
 /**
- * The operator vocabulary shared by every query grammar group. Not every
- * operator is meaningful in every group - filter[]'s vocabulary is predicates
- * (eq/like/in/...), aggregate[]'s is projections (count/unique), and include[]
- * accepts a small overlapping subset (count/exists). See validFor().
+ * The operator vocabulary shared by every query grammar group: filter[] takes
+ * predicates, aggregate[] projections, include[] a small overlapping subset
+ * (count/exists). See validFor().
  */
 enum QueryOperator: string
 {
@@ -31,7 +30,7 @@ enum QueryOperator: string
     case COUNT = 'count';
     case UNIQUE = 'unique';
 
-    /** Every predicate operator - the vocabulary filter[] fields draw from. */
+    /** Every operator but the aggregate-only projections. */
     public static function all(): array
     {
         return array_values(array_diff(self::cases(), [self::COUNT, self::UNIQUE]));

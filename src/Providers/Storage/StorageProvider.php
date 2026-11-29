@@ -9,46 +9,25 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The package's single local storage backend: Eloquent models on a dedicated
  * SQLite connection, plus uploaded media under `storage/app/{path.base}`.
- *
- * Responsibilities:
- *  - apiUrl(): return the URL the widget calls for the API
- *  - dashboardUrl(): return the URL the dashboard is served from
- *  - boot(): ensure directories, configure the `redline` connection, ensure the
- *    schema exists
- *  - media helpers shared by the package controllers
  */
 class StorageProvider
 {
-    /**
-     * The URL the widget uses for all API calls.
-     */
     public function apiUrl(): string
     {
         return url('/redline/api');
     }
 
-    /**
-     * The URL the widget uses for dashboard access.
-     */
     public function dashboardUrl(): string
     {
         return url('/redline');
     }
 
-    /**
-     * Prepare the local storage backend.
-     * Called by RedlineServiceProvider during boot.
-     */
     public function boot(): void
     {
         $this->ensureDirectories();
         $this->configureConnection();
         $this->ensureSchema();
     }
-
-    // -----------------------------------------------------------------------
-    // Private setup helpers
-    // -----------------------------------------------------------------------
 
     private function configureConnection(): void
     {
@@ -65,14 +44,11 @@ class StorageProvider
     }
 
     /**
-     * Create schema automatically for in-memory databases (testing).
-     * For file-based databases, tables must exist (created by redline:install).
+     * Create the schema for in-memory (test) databases; a file database must
+     * already be installed by redline:install.
      *
-     * Migration drift is deliberately not checked here: boot only proves the
-     * database was installed, never that its schema is current (a stale install
-     * must not take down a staging site). Keeping it current is redline:update's
-     * job - normally run automatically by the composer `post-package-update`
-     * listener (see ComposerHook).
+     * Migration drift is deliberately not checked here - keeping an installed
+     * schema current is redline:update's job.
      */
     private function ensureSchema(): void
     {
@@ -103,8 +79,7 @@ class StorageProvider
     }
 
     /**
-     * Run the package migration files against the redline connection.
-     * Used only for in-memory (test) databases - production uses artisan migrate.
+     * Run the package migrations; only in-memory (test) databases take this path.
      */
     private function runMigrations(): void
     {
@@ -114,10 +89,6 @@ class StorageProvider
             '--realpath' => true,
         ]);
     }
-
-    // -----------------------------------------------------------------------
-    // File system helpers
-    // -----------------------------------------------------------------------
 
     public function mediaPath(): string
     {
@@ -138,10 +109,6 @@ class StorageProvider
     {
         return storage_path(implode(DIRECTORY_SEPARATOR, ['app', config('redline.storage.path.base'), config('redline.storage.path.database')]));
     }
-
-    // -----------------------------------------------------------------------
-    // File system handlers
-    // -----------------------------------------------------------------------
 
     public function storeScreenshot(UploadedFile $file, string $id): string
     {
@@ -180,14 +147,12 @@ class StorageProvider
 
     public function deleteMedia(): void
     {
-        // Screenshots
         foreach (glob($this->screenshotPath().DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
             if (is_file($file)) {
                 unlink($file);
             }
         }
 
-        // Videos
         foreach (glob($this->videoPath().DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
             if (is_file($file)) {
                 unlink($file);

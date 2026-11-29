@@ -6,21 +6,14 @@ use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Shared `{id, name, initials}` projection for a report's members.
- *
- * Used by both the write endpoints (MemberController) and the read surface
- * (the `members` include on Base\Report::querySchema()) so the two can never
- * drift into different shapes or orderings. Ordering is by name then id - the
- * `id` tiebreaker makes it a total order, so equal names never reorder between
- * calls.
+ * The shared `{id, name, initials}` projection for a report's members, used by
+ * the write endpoints and the read include so the two cannot drift. Ordered by
+ * name then id, so equal names never reorder between calls.
  */
 final class Members
 {
     /**
-     * The full projection of one report's members, author excluded: fetches
-     * the live query when the relation was not eager-loaded, reuses the
-     * loaded relation otherwise, so every call site is one line and none can
-     * end up with a stale or half-hydrated list.
+     * Author excluded; reuses an eager-loaded relation, queries otherwise.
      *
      * @return array<int, array{id: string, name: string, initials: string}>
      */

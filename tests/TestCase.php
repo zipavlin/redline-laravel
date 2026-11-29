@@ -16,10 +16,8 @@ use Zipavlin\Redline\RedlineServiceProvider;
 class TestCase extends Orchestra
 {
     /**
-     * Boot-time feature list override for the current app instance. The suite
-     * enables every Feature case by default; a test that must boot WITHOUT a
-     * feature echoes the production REDLINE_FEATURES contract by flipping this
-     * before refreshApplication() and resetting it right after.
+     * Boot-time feature override for the current app instance: flip before
+     * refreshApplication() and reset right after; null enables every Feature.
      */
     private static ?array $bootFeatures = null;
 
@@ -29,10 +27,9 @@ class TestCase extends Orchestra
     }
 
     /**
-     * Boot-time guard provider override for the current app instance. Mirrors
-     * bootWithFeatures(): flip before refreshApplication(), reset right after.
-     * Read in getEnvironmentSetUp, before the app and its service providers
-     * boot, so the provider sees the swapped guard class at registration time.
+     * Boot-time guard provider override; read in getEnvironmentSetUp, so flip it
+     * before refreshApplication() for the provider to see the swapped class at
+     * registration time.
      */
     private static ?string $bootGuard = null;
 
@@ -42,10 +39,8 @@ class TestCase extends Orchestra
     }
 
     /**
-     * Boot-time APP_ENV override for the current app instance; mirrors
-     * bootWithGuard(). Read in getEnvironmentSetUp, so the whole boot (guard
-     * wiring included) runs as it would on a host whose .env says the given
-     * environment - null keeps the suite's staging default.
+     * Boot-time APP_ENV override; read in getEnvironmentSetUp so the whole boot
+     * runs as on a host whose .env says that environment. Null keeps staging.
      */
     private static ?string $bootEnv = null;
 
@@ -65,10 +60,8 @@ class TestCase extends Orchestra
     }
 
     /**
-     * Boot-time REDLINE_PATH override for the current app instance; mirrors
-     * bootWithGuard(). Set BEFORE boot so routes and the MCP endpoint mount
-     * under the custom prefix exactly as a host whose .env carries
-     * REDLINE_PATH (possibly with slashes) would produce.
+     * Boot-time REDLINE_PATH override; set before boot so routes and the MCP
+     * endpoint mount under the custom prefix (possibly with slashes).
      */
     private static ?string $bootPath = null;
 
@@ -96,12 +89,9 @@ class TestCase extends Orchestra
      * Bind Redline's pluggable providers, model implementations, and views that
      * the service provider normally only wires outside the console.
      *
-     * ROUTES: previously loaded here by hand since the provider skipped them
-     * under the console. The provider now loads them (and the MCP route)
-     * inside its booted() callback in the console too - the route:cache
-     * lifecycle fix - so the suite exercises provider-registered routes and
-     * MUST NOT load the files again (double registration would duplicate
-     * every route name).
+     * The provider registers the routes (and the MCP route) in its booted()
+     * callback even in the console, so this must not load them again - double
+     * registration would duplicate every route name.
      */
     protected function bootRedlineForTests(): void
     {

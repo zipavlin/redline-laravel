@@ -9,9 +9,7 @@ use Zipavlin\Redline\Models\User;
 /**
  * `redline:mcp` - MCP API token lifecycle + agent setup wizard. Contract
  * requirements: guest and pending users never receive a token; the plaintext
- * is printed exactly once and never stored reversibly; --revoke / --revoke-all
- * soft-revoke (a later use is 401); `password_epoch` never leaks from user
- * serialization.
+ * is printed exactly once and never stored reversibly.
  */
 function redlineAgentChoices(): array
 {

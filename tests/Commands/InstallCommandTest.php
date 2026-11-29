@@ -14,7 +14,7 @@ use Zipavlin\Redline\Support\ComposerScripts;
  * redline:install walks the user through interactive setup. In testbench there
  * is no .env and no published config, so every run follows the same skeleton:
  * storage backend, auth provider, guard provider, features (empty), email setup
- * (declined), config/script/asset publishing (declined), then the first-admin-user
+ * (declined), config/script/asset publishing (declined), then the first-admin
  * decision.
  */
 afterEach(function () {
@@ -29,8 +29,7 @@ afterEach(function () {
 
 /**
  * Bind a command instance that records .env writes, never spawns a real
- * composer process, and redirects the composer.json hook to a temp fixture -
- * keeping the install-flow tests deterministic and fast.
+ * composer process, and redirects the composer.json hook to a temp fixture.
  *
  * @param  bool  $composerSucceeds  Whether the faked composer install reports success.
  */
@@ -378,8 +377,9 @@ it('migrates a legacy composer post-package-update entry to post-autoload-dump',
 });
 
 /**
- * --silent: no prompts, fixed defaults (OpenAuthProvider, DebugGuardProvider, no
- * features). callSilent() is faked, so no real migration or publish runs.
+ * --silent: no prompts, fixed defaults (OpenAuthProvider, DebugGuardProvider,
+ * screenshots/videos/comments). callSilent() is faked, so no real migration or
+ * publish runs.
  */
 it('installs non-interactively with --silent using the fixed defaults', function () {
     $command = fakeInstallCommand();

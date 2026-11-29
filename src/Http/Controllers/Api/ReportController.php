@@ -16,9 +16,7 @@ use Zipavlin\Redline\Support\Members;
 use Zipavlin\Redline\Support\SystemData;
 
 /**
- * @see QuerySchema   the query grammar wire format (filter[]/include[]/sort[]/
- *                    paginate[]/aggregate[]) - the full reference lives there,
- *                    since the grammar is resource-agnostic, not report-specific.
+ * @see QuerySchema the wire-format invariants (status groups, the aggregate endpoint, page cap, filter semantics)
  * @see ResourceQuery parsing + validation + apply (entry point: Report::resourceQuery())
  */
 class ReportController extends Controller
@@ -68,8 +66,6 @@ class ReportController extends Controller
 
     /**
      * POST /redline/api/report
-     *
-     * Submit a new report.
      */
     public function store(Request $request): JsonResponse
     {
@@ -80,8 +76,6 @@ class ReportController extends Controller
 
     /**
      * PATCH /redline/api/report/{report}
-     *
-     * Update body text only.
      */
     public function updateBody(Request $request, Report $report): JsonResponse
     {
@@ -143,10 +137,8 @@ class ReportController extends Controller
     }
 
     /**
-     * One write response: the model's serialization (toArray() never emits
-     * system), plus `system` through the single projection - a developer
-     * caller always carries the key, null when there is no data; any other
-     * caller gets no system key at all.
+     * The model's serialization plus `system` for developer callers only: always
+     * keyed for them (null when there is no data), absent for every other caller.
      */
     private function serializedReport(Report $report, ?User $user): array
     {

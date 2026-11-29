@@ -58,8 +58,6 @@ class CreateUserCommand extends Command
         return true;
     }
 
-    // Create
-
     private function createUser(): int
     {
         if ($this->authProviderIsLaravel()) {
@@ -120,11 +118,9 @@ class CreateUserCommand extends Command
     }
 
     /**
-     * Prompt for an email address.
-     *
-     * When editing ($except is the user being edited) the current address is the
-     * default and an empty answer keeps it; in create mode ($except null) an
-     * address is required. Either way it must be valid and unused.
+     * In edit mode ($except is the user being edited) an empty answer keeps the
+     * current address; in create mode ($except null) an address is required.
+     * Either way it must be valid and unused.
      *
      * @param  User|null  $except  User whose own email must not count as a duplicate (edit mode).
      */
@@ -181,8 +177,6 @@ class CreateUserCommand extends Command
     {
         return is_a(config('redline.auth.provider'), LaravelAuthProvider::class, true);
     }
-
-    // Promote
 
     private function promoteUsers(): int
     {
@@ -257,8 +251,6 @@ class CreateUserCommand extends Command
 
         return self::SUCCESS;
     }
-
-    // Edit
 
     private function editUser(): int
     {
@@ -458,8 +450,6 @@ class CreateUserCommand extends Command
         return $index;
     }
 
-    // Shared
-
     /**
      * Users that --promote/--edit may manage. The shared GUEST identity is
      * created and owned by the API on demand, so it is never listed here.
@@ -485,8 +475,6 @@ class CreateUserCommand extends Command
     }
 
     /**
-     * Build the label => user map shared by the promote and edit choice lists.
-     *
      * @param  Collection<int, User>  $users
      * @return array<string, User>
      */

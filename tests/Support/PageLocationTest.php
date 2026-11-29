@@ -4,8 +4,8 @@ use Zipavlin\Redline\Support\PageLocation;
 
 /**
  * Unit cases for the widget-parity grouping key port (getUrlKey in
- * redline-app/src/core/url.ts). The MCP report_create derivation rides on
- * these guarantees, so the HTTP-sent and MCP-derived keys never diverge.
+ * redline-app/src/core/url.ts): the MCP report_create derivation rides on these
+ * guarantees, so the HTTP-sent and MCP-derived keys never diverge.
  */
 it('keeps a plain path and drops the fragment', function () {
     expect(PageLocation::fromUrl('https://x.test/checkout#frag'))->toBe('/checkout');

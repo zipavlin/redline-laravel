@@ -5,12 +5,10 @@ namespace Zipavlin\Redline\Commands\Concerns;
 trait WritesEnv
 {
     /**
-     * Writes or updates a key-value pair in the .env file. If the key already
-     * exists, its value is updated. If the key does not exist, it appends the
-     * new key-value pair at the end of the file.
+     * Writes the key in the .env file, updating an existing line or appending a
+     * new one.
      *
-     * @param  string  $key  The environment variable key to write or update.
-     * @param  string  $value  The value to set for the specified key. Special characters are properly escaped.
+     * @param  string  $value  Special characters are properly escaped.
      */
     protected function writeEnvValue(string $key, string $value): void
     {

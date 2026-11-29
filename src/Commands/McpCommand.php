@@ -13,15 +13,8 @@ use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\Support\Abilities;
 
 /**
- * Create / list / revoke the long-lived MCP API tokens stored in
- * `redline_tokens`. Tokens carry the full permissions of the user they belong
- * to (no scopes), are issued only here on the server, and never expire on a
- * logout - see the lifecycle rules in the tool output below.
- *
- * Bare `php artisan redline:mcp` runs the interactive wizard (the default):
- * pick an approved non-guest user, then add a token - printing the chosen
- * agent's copy-paste setup block - or revoke one from the roster. The
- * explicit flags keep their classic non-interactive behaviour.
+ * Creates, lists and revokes the long-lived MCP API tokens in `redline_tokens`;
+ * a bare invocation runs the interactive wizard.
  */
 class McpCommand extends Command
 {
@@ -79,13 +72,6 @@ class McpCommand extends Command
         return $this->wizard();
     }
 
-    // Wizard
-
-    /**
-     * The default interactive path: pick an approved non-guest user, then add
-     * a token (with the chosen agent's setup block) or revoke one from the
-     * roster.
-     */
     private function wizard(): int
     {
         $user = $this->selectWizardUser();
@@ -228,11 +214,6 @@ class McpCommand extends Command
         return $users->get(array_search($answer, $labels, true));
     }
 
-    /**
-     * Adds a token in the wizard: pick the agent preset, name the token (the
-     * preset's slug by default, a typed name for Other), settle a same-name
-     * collision, then mint.
-     */
     private function wizardCreate(User $user): int
     {
         $preset = $this->selectAgentPreset();
@@ -311,8 +292,6 @@ class McpCommand extends Command
         return self::SUCCESS;
     }
 
-    // Create (classic non-interactive path, kept behind --name= / --user=)
-
     private function createToken(): int
     {
         if (! $this->bootStorage()) {
@@ -362,10 +341,6 @@ class McpCommand extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Prints one preset's copy-paste block (the agent presets and the wizard's
-     * generic Other block) with the real endpoint and token inline.
-     */
     private function printSetup(array $preset, string $plaintext): void
     {
         $this->printAppUrlNote();
@@ -478,8 +453,6 @@ NGINX;
         collect(explode(PHP_EOL, $block))->each(fn (string $line) => $this->line('    '.$line));
     }
 
-    // List
-
     private function listTokens(): int
     {
         if (! $this->bootStorage()) {
@@ -495,8 +468,6 @@ NGINX;
 
         return self::SUCCESS;
     }
-
-    // Revoke
 
     private function revokeOne(string $id): int
     {
@@ -559,8 +530,6 @@ NGINX;
         $token->forceFill(['revoked_at' => now()])->save();
     }
 
-    // Roster rendering (wizard choice lists and --list)
-
     private function renderRoster(Collection $tokens): void
     {
         $rows = $tokens->map(fn (Token $token) => [
@@ -600,8 +569,6 @@ NGINX;
             optional($token->last_used_at)->format('Y-m-d') ?? 'never',
         );
     }
-
-    // Shared
 
     /**
      * Every path into minting refuses guests and pending accounts; the

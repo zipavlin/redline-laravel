@@ -7,10 +7,6 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helper
-// ---------------------------------------------------------------------------
-
 function createReportForDestroy(string $ownerRole = 'reporter'): array
 {
     static $counter = 0;
@@ -32,10 +28,6 @@ function createReportForDestroy(string $ownerRole = 'reporter'): array
 
     return ['report' => $report->toArray(), 'user' => $user->toArray()];
 }
-
-// ---------------------------------------------------------------------------
-// Happy path
-// ---------------------------------------------------------------------------
 
 it('returns 204 when an admin deletes any report', function () {
     ['report' => $report] = createReportForDestroy('reporter');
@@ -75,14 +67,9 @@ it('only deletes the targeted report and leaves others intact', function () {
     expect(app(Report::class)->find($remove['id']))->toBeNull();
 });
 
-// ---------------------------------------------------------------------------
-// Permission
-// ---------------------------------------------------------------------------
-
 it('returns 403 when a reporter tries to delete someone elses report', function () {
     ['report' => $report] = createReportForDestroy('reporter');
 
-    // Different reporter token.
     $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('reporter'))
         ->assertStatus(403);
 });
@@ -94,10 +81,6 @@ it('returns 403 when a developer tries to delete someone elses report', function
     $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('developer'))
         ->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// Not found
-// ---------------------------------------------------------------------------
 
 it('returns 404 when the report ID does not exist', function () {
     $this->deleteJson('/redline/api/report/NONEXISTENT_ID', [], authHeaders('developer'))

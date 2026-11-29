@@ -120,11 +120,9 @@ it('removes storage, published files and REDLINE_* env entries with --force', fu
     $fs->put(storage_path('app/redline/database/redline.db'), 'sqlite-bytes');
     $fs->put(storage_path('app/redline/screenshots/shot.png'), 'png');
 
-    // Published assets.
     $fs->ensureDirectoryExists(public_path('vendor/redline'));
     $fs->put(public_path('vendor/redline/redline.js'), 'js');
 
-    // Published config + mail views.
     $fs->put(config_path('redline.php'), "<?php\n\nreturn [];\n");
     $fs->ensureDirectoryExists(resource_path('views/vendor/redline/mail'));
     $fs->put(resource_path('views/vendor/redline/mail/new-report.blade.php'), 'blade');

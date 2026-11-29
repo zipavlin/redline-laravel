@@ -26,10 +26,6 @@ function postSystemJson(string $json): TestResponse
     ], $json);
 }
 
-// ---------------------------------------------------------------------------
-// Ownership: a received `server` section is removed
-// ---------------------------------------------------------------------------
-
 it('removes a forged server section before the backend stores its own', function () {
     Log::shouldReceive('warning')->once()->withArgs(
         fn (string $message) => str_contains($message, "'server'"),
@@ -49,10 +45,6 @@ it('removes a forged server section before the backend stores its own', function
         ->and($stored['os']['name'])->toBe('macOS');
 });
 
-// ---------------------------------------------------------------------------
-// Type is a 422 at the request boundary
-// ---------------------------------------------------------------------------
-
 it('rejects a system value of the wrong type with 422', function (mixed $system) {
     $this->postJson('/redline/api/report', makeReportData(['system' => $system]), authHeaders('reporter'))
         ->assertStatus(422)
@@ -71,10 +63,6 @@ it('rejects a non-empty JSON array system with 422', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['system']);
 });
-
-// ---------------------------------------------------------------------------
-// Empty and null mean no system data
-// ---------------------------------------------------------------------------
 
 it('accepts an explicit null system and stores null', function () {
     $body = $this->postJson('/redline/api/report', makeReportData(['system' => null]), authHeaders('reporter'))
@@ -102,10 +90,6 @@ it('accepts system as an empty array and stores null, never an empty object', fu
 
     expect(app(Report::class)->find($body['id'])->system)->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Content violations: drop, warn, still file
-// ---------------------------------------------------------------------------
 
 it('files a report whose system is over the limits and stores only what satisfies them', function () {
     Log::shouldReceive('warning')->atLeast()->once();
@@ -177,10 +161,6 @@ it('drops shape violations through HTTP and still files the report', function ()
         ->and($stored['os'])->toBe(['name' => 'macOS']);
 });
 
-// ---------------------------------------------------------------------------
-// Non-finite numbers survive JSON decoding as INF
-// ---------------------------------------------------------------------------
-
 it('files a report whose browser carries a non-finite number and stores the rest', function () {
     Log::shouldReceive('warning')->atLeast()->once();
 
@@ -208,10 +188,6 @@ it('files a report whose free-form section carries a non-finite number and store
 
     expect(app(Report::class)->find($body['id'])->system)->toBe(['extra' => ['fine' => 1]]);
 });
-
-// ---------------------------------------------------------------------------
-// The backend's own `server` section, resolved from the report's url
-// ---------------------------------------------------------------------------
 
 /**
  * Host-app routes the server-section resolution matches against. The fallback

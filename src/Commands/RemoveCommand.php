@@ -59,10 +59,6 @@ class RemoveCommand extends Command
         return $name === '' ? 'redline' : $name;
     }
 
-    // -----------------------------------------------------------------------
-    // Removal steps
-    // -----------------------------------------------------------------------
-
     protected function removeStorage(): void
     {
         // Explicit, per the MCP contract's lifecycle table: the API-token
@@ -197,10 +193,6 @@ class RemoveCommand extends Command
         $this->line('  <fg=green>✓</> REDLINE_* entries removed from: '.$envPath);
     }
 
-    // -----------------------------------------------------------------------
-    // Manual clean-up scan
-    // -----------------------------------------------------------------------
-
     protected function scanForManualRemovals(): void
     {
         $this->info('Scanning for manual clean-ups');
@@ -243,10 +235,6 @@ class RemoveCommand extends Command
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Package removal
-    // -----------------------------------------------------------------------
-
     protected function removePackage(): void
     {
         $this->info('Removing package');
@@ -272,10 +260,6 @@ class RemoveCommand extends Command
     {
         return new Process(['composer', 'remove', 'zipavlin/redline'], base_path());
     }
-
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
 
     protected function envPath(): string
     {

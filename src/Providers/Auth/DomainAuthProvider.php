@@ -12,14 +12,9 @@ use Zipavlin\Redline\RedlineServiceProvider;
 use Zipavlin\Redline\Rules\AllowedDomainRule;
 
 /**
- * Domain-restricted registration with email verification.
- *
- * Only email addresses matching the configured domain(s) may register, and
- * the account is held pending until the user clicks the verification link
- * sent to their email address.
- *
- * Configure via REDLINE_ALLOWED_DOMAIN (single) or REDLINE_ALLOWED_DOMAINS
- * (comma-separated list).
+ * Domain-restricted registration with email verification: only allowed domains
+ * may register (REDLINE_ALLOWED_DOMAIN or REDLINE_ALLOWED_DOMAINS) and the
+ * account stays pending until the emailed link is clicked.
  */
 class DomainAuthProvider extends AuthProvider implements Listable
 {
@@ -53,7 +48,6 @@ class DomainAuthProvider extends AuthProvider implements Listable
 
         $rules = parent::rules();
 
-        // Extend the email rule to also check the allowed domain(s).
         $rules['email'] = array_merge($rules['email'], [new AllowedDomainRule($domains)]);
 
         return $rules;

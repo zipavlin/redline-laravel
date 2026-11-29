@@ -5,14 +5,10 @@ namespace Zipavlin\Redline\Support;
 use Zipavlin\Redline\Models\User;
 
 /**
- * THE sanitiser for the report's `system` map - the single authority for the
- * contract's limits (contracts/system.md): size, depth, counts, key pattern,
- * reserved names and per-key types on the specified sections.
- *
- * Content violations are dropped here with one logged warning each and the
- * report still files. A wrong *type* for `system` itself (a string, number,
- * boolean or non-empty array) is a 422 and belongs to the request boundary
- * (ReportActions::storeRules), never to this class.
+ * The single sanitiser for the report's `system` map and the authority for the
+ * contract's limits (contracts/system.md). Content violations are dropped here
+ * with one logged warning each and the report still files; a wrong type for
+ * `system` itself is a 422 at the request boundary (ReportActions::storeRules).
  */
 class SystemData
 {
@@ -28,11 +24,7 @@ class SystemData
     /** `system` itself is depth 0; every nested object or array adds one. */
     private const MAX_DEPTH = 5;
 
-    /**
-     * Individual drop warnings one sanitise() run logs before suppression:
-     * low enough to bound a flood, high enough that a realistic payload keeps
-     * full detail (the caps bound per-object drops at 64 and sections at 32).
-     */
+    /** Individual drop warnings per sanitise() run before suppression. */
     private const MAX_DROP_WARNINGS = 200;
 
     /** Budgeted drop warnings left in the current sanitise() run; 0 = suppressed. */
@@ -44,17 +36,14 @@ class SystemData
     private const NAME_PATTERN = '/^[a-z][a-z0-9_]*$/';
 
     /**
-     * The pattern alone is not sufficient (`constructor` and `prototype`
-     * match it; only `__proto__` is caught by its leading underscore), so
-     * both checks run.
+     * The pattern alone does not catch `constructor` and `prototype`, so both
+     * checks run.
      */
     private const RESERVED_NAMES = ['__proto__', 'constructor', 'prototype'];
 
     /**
-     * The contract-specified section shapes. `browser.user_agent` is stored
-     * but emitted to no role: the read projection's user_agent strip covers
-     * migrated legacy `browser` data AND these new writes, which is why that
-     * strip must never be relaxed.
+     * The contract-specified section shapes. `browser.user_agent` is stored but
+     * emitted to no role; the read projection strips it.
      */
     private const SHAPES = [
         'browser' => [
@@ -72,13 +61,10 @@ class SystemData
     ];
 
     /**
-     * The single read projection: system data is visible to a developer
-     * viewer only, with `browser.user_agent` stripped for every role -
-     * developers included, and the strip must never be relaxed because it
-     * covers migrated legacy `browser` data as well as new writes. The value
-     * is null - never an empty object - when there is nothing to show; a
-     * tampered row (a scalar column or a scalar `browser`) is null, not an
-     * error.
+     * The single read projection: developer viewers only, with
+     * `browser.user_agent` stripped for every role because migrated legacy rows
+     * carry it too. Null - never an empty object - when there is nothing to
+     * show, including a tampered row.
      *
      * @return array<string, mixed>|null
      */
@@ -108,9 +94,8 @@ class SystemData
     }
 
     /**
-     * Whether this viewer may be shown system data at all - delegates to the
-     * seam's system predicate so the role fact has one owner. Consulted by both
-     * forViewer() (the value) and response builders (the key's presence).
+     * Whether this viewer may be shown system data; delegates to Abilities so
+     * the role fact has one owner.
      */
     public static function canView(?User $viewer): bool
     {
@@ -118,8 +103,8 @@ class SystemData
     }
 
     /**
-     * Sanitise a received `system` value into what may be stored, or null
-     * when nothing survives. Absent or empty input is simply no system data.
+     * Sanitise a received `system` value into what may be stored; absent or
+     * empty input is no system data.
      *
      * @return array<string, mixed>|null
      */
@@ -149,8 +134,7 @@ class SystemData
     }
 
     /**
-     * The top level: section names, the 32-section limit, and the rule that a
-     * section emptied of keys is omitted rather than stored empty.
+     * A top-level section emptied of keys is omitted, never stored empty.
      *
      * @param  array<string, mixed>  $system
      * @return array<string, mixed>
@@ -185,11 +169,8 @@ class SystemData
     }
 
     /**
-     * A contract-specified section: the value must be an object, every
-     * present key must be part of the shape and of the declared type, and a
-     * wrong-typed or out-of-shape key is dropped. Absent keys are NOT a
-     * violation - the contract defines drops for wrong type, out-of-shape
-     * keys and limits, never for absence.
+     * A contract-specified section: object only, known keys, declared types.
+     * Absent keys are not a violation.
      *
      * @return array<string, mixed>|null
      */
@@ -245,9 +226,7 @@ class SystemData
     }
 
     /**
-     * One nested value. `$depth` is the depth a container at this position
-     * has; a container deeper than MAX_DEPTH is dropped. Returns null only
-     * for a drop - callers check for a null scalar before recursing.
+     * One nested value; null always means dropped, never a stored value.
      */
     private static function value(mixed $value, int $depth, string $path): mixed
     {
@@ -282,10 +261,8 @@ class SystemData
     }
 
     /**
-     * A free-form nested object: key names are checked like section names,
-     * the 64-key limit applies, and every value recurses one level deeper.
-     * Nested empties are kept - only a top-level section emptied of keys is
-     * omitted.
+     * A free-form nested object: names checked, 64-key limit, values recursed.
+     * Nested empties are kept.
      *
      * @param  array<string, mixed>  $object
      * @return array<string, mixed>
@@ -328,11 +305,8 @@ class SystemData
     }
 
     /**
-     * A free-form nested array: no name checks (indices are not names), and
-     * no key cap - the contract caps objects only ("every object other than
-     * system itself holds at most 64 keys"; "arrays and objects counting
-     * alike" governs depth). The byte cap and the per-string cap bound an
-     * array's cost.
+     * A free-form nested array: no name checks and no key cap - the contract
+     * caps objects only. The byte and per-string caps bound its cost.
      *
      * @return array<int|string, mixed>
      */
@@ -372,10 +346,8 @@ class SystemData
     }
 
     /**
-     * The serialized size is the last limit, checked on the final value: when
-     * the whole payload is over it, sections are dropped in wire order until
-     * it fits. What survives is the sanitiser's choice (system.md) - no test
-     * pins the trim order.
+     * The serialized-size limit, checked last: sections are dropped in wire
+     * order until the payload fits.
      *
      * @param  array<string, mixed>  $sections
      * @return array<string, mixed>|null
@@ -399,10 +371,7 @@ class SystemData
         return $sections === [] ? null : $sections;
     }
 
-    /**
-     * A per-element drop warning: bounded by the per-run budget, so a flood
-     * payload cannot drive one log line per dropped key or element.
-     */
+    /** Bounded by the per-run budget so a flood cannot log one line per element. */
     private static function warn(string $message): void
     {
         if (self::$dropBudget === 0) {
@@ -417,12 +386,9 @@ class SystemData
     }
 
     /**
-     * An over-limit announcement bounded by construction: the sections
-     * over-limit aggregate (once per run), the shaped() over-cap aggregate
-     * (at most two - only `browser` and `os` are shaped sections), and
-     * withinSize()'s per-section drops (at most 32). Each carries the
-     * payload's structural diagnosis, so it bypasses the drop budget - a
-     * flood in one section can never hide a top-level problem in another.
+     * An over-limit announcement, bounded by construction, so it bypasses the
+     * drop budget: a flood in one section cannot hide a top-level problem in
+     * another.
      */
     private static function warnLimit(string $message): void
     {
@@ -430,10 +396,8 @@ class SystemData
     }
 
     /**
-     * The single warning sink. Interpolated names are arbitrary (they failed
-     * the name pattern), so control characters (C0 and DEL - a newline forges
-     * a log line, an escape attacks the terminal) become a placeholder and
-     * the line is capped.
+     * The single warning sink. Names are arbitrary (they failed the pattern),
+     * so control characters become a placeholder and the line is capped.
      */
     private static function log(string $message): void
     {

@@ -8,11 +8,7 @@ use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\QueryOperator;
 use Zipavlin\Redline\Models\User;
 
-/**
- * One filterable target in a resource's {@see QuerySchema} - e.g. `status`,
- * `body`, or `author`. See the query grammar docblock on ReportController
- * for the wire format this supports.
- */
+/** One filterable target in a resource's QuerySchema. */
 final class FilterField
 {
     /**
@@ -81,10 +77,7 @@ final class FilterField
     }
 
     /**
-     * Validate + normalize one `filter[<key>]=<value>` entry. Returns the
-     * parsed descriptor to store on ParsedQuery, or null (having recorded a
-     * message into &$errors) when the operator is disallowed or normalize
-     * rejects the value.
+     * Validate and normalize one filter entry; null means the error is already in $errors.
      *
      * @return array{field: self, target: string, attribute: ?string, operator: string, value: mixed}|null
      */
@@ -114,7 +107,6 @@ final class FilterField
             return null;
         }
 
-        // run passed normalize callable
         if ($this->normalize) {
             $before = $errors;
             $value = ($this->normalize)($value, $operator, $errors);
@@ -123,7 +115,7 @@ final class FilterField
                 return null;
             }
         }
-        // or run default 'exists' normalizer - strict truthy/falsy, never a silent no-op
+        // Strict truthy/falsy for `exists` - never a silent no-op.
         elseif ($operator === QueryOperator::EXISTS->value) {
             if (self::truthy($value)) {
                 $value = true;
@@ -140,9 +132,7 @@ final class FilterField
     }
 
     /**
-     * Apply one parsed filter entry to $builder. $query gives resolvers
-     * access to the authenticated user (->user()) and comma-list splitting
-     * (->list()) without threading extra parameters through.
+     * Apply one parsed filter entry; $query gives resolvers access to the caller and list splitting.
      *
      * @param  array{field: self, target: string, attribute: ?string, operator: string, value: mixed}  $parsed
      */

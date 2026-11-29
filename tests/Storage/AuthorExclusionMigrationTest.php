@@ -10,8 +10,8 @@ beforeEach(function () {
 
 /**
  * The package migrations already ran against the empty in-memory database at
- * boot, so the historical-row cleanup in 0008 is exercised here by seeding a
- * pre-0008 author-member pair and re-running the migration's up().
+ * boot, so 0008's historical-row cleanup is exercised by seeding a pre-0008
+ * author-member pair and re-running the migration's up().
  */
 it('removes historical author-member rows without touching other members', function () {
     $author = app(User::class)->create([

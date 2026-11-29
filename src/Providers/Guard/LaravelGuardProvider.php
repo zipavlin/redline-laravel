@@ -7,11 +7,8 @@ use Illuminate\Support\Facades\Auth;
 use Zipavlin\Redline\Contracts\Listable;
 
 /**
- * Active only when the host Laravel application's user is logged in.
- *
- * Couples Redline's availability to the host app's own session: testers reach the
- * widget and dashboard using the identity they already have, with no separate
- * Redline login (see LaravelAuthProvider).
+ * Active only when the host Laravel application's user is logged in, so testers
+ * reach Redline with the identity they already have (see LaravelAuthProvider).
  */
 class LaravelGuardProvider extends GuardProvider implements Listable
 {
@@ -45,8 +42,7 @@ class LaravelGuardProvider extends GuardProvider implements Listable
     }
 
     /**
-     * The host app guard to resolve the user from. Override in a subclass to use a
-     * named guard without touching isActive().
+     * The host app guard to resolve the user from.
      *
      * NOTE: overriding this on only one of LaravelGuardProvider/LaravelAuthProvider
      * splits widget visibility from exchange identity - keep the two in sync.

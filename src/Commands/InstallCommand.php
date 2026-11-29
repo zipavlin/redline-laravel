@@ -44,13 +44,11 @@ class InstallCommand extends Command
         $this->line('  <fg=red>●</> <options=bold>Redline</> - interactive setup');
         $this->line('');
 
-        // Providers and features
         $this->handleStorageProvider();
         $auth = $this->handleAuthProvider();
         $this->handleGuardProvider();
         $this->handleFeatures();
 
-        // Support
         $this->handleEmailSetup($auth);
         $this->handleAssetsAndConfig();
         $this->handleComposerHook();
@@ -61,20 +59,14 @@ class InstallCommand extends Command
         return self::SUCCESS;
     }
 
-    // Handlers
-
     /**
-     * Sets up the package's single local storage backend.
-     *
      * The schema is always created - there is no provider choice to make.
      */
     public function handleStorageProvider(): void
     {
-        // Intro
         $this->line('  <options=bold>Storage provider</>');
         $this->line('  Controls how data is saved.');
 
-        // There is one backend, so its schema is always created.
         $this->line('  <options=bold>Running database migrations …</>');
 
         $this->migrateStorage();
@@ -85,9 +77,8 @@ class InstallCommand extends Command
     }
 
     /**
-     * Non-interactive install (`--silent`): fixed defaults, no prompts, no
-     * output on success. Skips email setup and first-user creation; auth/guard
-     * sub-options (PINs, domains, IPs) are left unset.
+     * Fixed defaults, no prompts, no output on success: email setup, first-user
+     * creation and the auth/guard sub-options are skipped.
      */
     private function handleSilent(): int
     {
@@ -127,8 +118,6 @@ class InstallCommand extends Command
     }
 
     /**
-     * Runs the package migrations against the dedicated `redline` connection.
-     *
      * @return int The migrate command's exit code.
      */
     private function migrateStorage(bool $silently = false): int
@@ -150,16 +139,11 @@ class InstallCommand extends Command
             : $this->call('migrate', $arguments);
     }
 
-    /**
-     * Handles the selection of an authentication provider by prompting the user and displaying relevant information.
-     */
     public function handleAuthProvider(): string
     {
-        // Intro
         $this->line('  <options=bold>Auth provider</>');
         $this->line('  Controls how users register and which roles they can claim.');
 
-        // Prompt user to select auth provider
         $auth = $this->promptProvider(
             baseClass: AuthProvider::class,
             directory: __DIR__.'/../Providers/Auth',
@@ -172,11 +156,9 @@ class InstallCommand extends Command
         // see the same provider the .env will provide on the next boot.
         config(['redline.auth.provider' => $auth]);
 
-        // Write env
         $this->writeEnvValue('REDLINE_AUTH_PROVIDER', $auth);
         $this->line("  <fg=green>✓</> REDLINE_AUTH_PROVIDER=$auth");
 
-        // Prompt user to configure auth provider if necessary
         if ($auth === PinAuthProvider::class) {
             $reporter_pin = $this->ask('Reporter PIN (leave blank to skip)') ?? '';
             if ($reporter_pin !== '') {
@@ -206,16 +188,11 @@ class InstallCommand extends Command
         return $auth;
     }
 
-    /**
-     *  Handles the selection of an guard provider by prompting the user and displaying relevant information.
-     */
     public function handleGuardProvider(): string
     {
-        // Intro
         $this->line('  <options=bold>Guard provider</>');
         $this->line('  Controls when Redline (widget and dashboard) is loaded.');
 
-        // Prompt user to select guard provider
         $guard = $this->promptProvider(
             baseClass: GuardProvider::class,
             directory: __DIR__.'/../Providers/Guard',
@@ -223,11 +200,9 @@ class InstallCommand extends Command
             question: 'Which guard provider would you like to use?',
         );
 
-        // Write env
         $this->writeEnvValue('REDLINE_GUARD_PROVIDER', $guard);
         $this->line("  <fg=green>✓</> REDLINE_GUARD_PROVIDER=$guard");
 
-        // Prompt user to configure guard provider if necessary
         if ($guard === IpGuardProvider::class) {
             $ips = $this->ask('Allowed IPs, comma-separated (e.g. 127.0.0.1)');
             if ($ips) {
@@ -242,25 +217,19 @@ class InstallCommand extends Command
     }
 
     /**
-     * Handles the opt-in selection of features to enable.
-     *
-     * Presents the user with the available features; every feature is OFF
-     * unless it is selected. An empty selection (or pressing Enter) enables
-     * none. REDLINE_FEATURES is always written so a re-run is explicit even
+     * Every feature is off unless selected; an empty answer (or Enter) enables
+     * none, and REDLINE_FEATURES is always written so a re-run is explicit even
      * for an empty bundle.
      *
      * @return array<string> A list of feature values that the user has selected to enable.
      */
     public function handleFeatures(): array
     {
-        // Intro
         $this->line('  <options=bold>Features</>');
         $this->line('  Nothing is enabled by default. Select any you want to turn on.');
 
-        // Collect features
         $all_features = Feature::validNames();
 
-        // Prompt user to select features to enable
         $question = new ChoiceQuestion(
             'Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)',
             $all_features,
@@ -329,18 +298,13 @@ class InstallCommand extends Command
     }
 
     /**
-     * Handles the interactive email configuration setup.
-     *
-     * Checks if a mailer is already configured and prompts the user to choose
-     * between Resend (which needs a DNS-verified sending domain), a no-DNS SMTP
-     * provider (e.g. Mailjet), or skipping the setup. Installs the required
-     * package, writes the necessary environment variables, and provides guidance
-     * for completing the configuration.
+     * Prompts for a mailer when none is configured: Resend (needs a DNS-verified
+     * sending domain), a no-DNS SMTP provider, or skip.
      */
     private function handleEmailSetup(string $authClass): void
     {
         if (RedlineServiceProvider::mailConfigured()) {
-            return; // a real mailer is already configured
+            return;
         }
 
         $requiresEmail = (new $authClass)->requiresEmailVerification();
@@ -379,9 +343,6 @@ class InstallCommand extends Command
         }
     }
 
-    /**
-     * Configures the Resend mailer: installs resend/resend-php and stores the API key.
-     */
     private function setupResendMailer(): void
     {
         $this->line('  <fg=yellow>⚠</> Resend requires a sending domain verified via DNS in the Resend dashboard');
@@ -406,9 +367,6 @@ class InstallCommand extends Command
         $this->line('');
     }
 
-    /**
-     * Configures an SMTP mailer (Mailjet by default) that needs no DNS setup.
-     */
     private function setupSmtpMailer(): void
     {
         $this->line('  <fg=green>✓</> Recommended: <options=bold>Mailjet</> - 6,000 free emails/mo (200/day), no credit card.');
@@ -444,9 +402,8 @@ class InstallCommand extends Command
     }
 
     /**
-     * Publishes the config, the frontend script slot and the assets, asking
-     * before each. The `redline::script` slot is a stub that renders only once
-     * it has been published.
+     * The `redline::script` slot is a stub that renders only once it has been
+     * published.
      */
     private function handleAssetsAndConfig(): void
     {
@@ -473,11 +430,8 @@ class InstallCommand extends Command
     }
 
     /**
-     * Register the composer `post-autoload-dump` hook (and retire any legacy
-     * per-package `post-package-update` entry), so future composer runs apply
-     * Redline updates automatically (see ComposerHook). Never prompts and
-     * never fails the install - an unusual composer.json only warns, and
-     * redline:update can migrate it later.
+     * Never prompts and never fails the install - an unusual composer.json only
+     * warns, and redline:update can migrate it later.
      */
     private function handleComposerHook(): void
     {
@@ -517,9 +471,6 @@ class InstallCommand extends Command
         }
     }
 
-    /**
-     * Handles the creation of the first admin user and outputs information to the console.
-     */
     private function handleFirstUser(): void
     {
         $this->line('  <options=bold>First admin user</>');
@@ -546,10 +497,8 @@ class InstallCommand extends Command
         $this->line('');
     }
 
-    // Helpers
     /**
-     * Scan a directory for concrete classes that implement Listable,
-     * present them as a choice list, and return the selected FQCN.
+     * Presents the Listable classes in $directory as a choice list.
      *
      * @param  class-string  $baseClass  Abstract base to filter by
      * @return class-string
@@ -564,8 +513,6 @@ class InstallCommand extends Command
     }
 
     /**
-     * Return [ title => FQCN ] for every concrete Listable class found in $directory.
-     *
      * @param  class-string  $baseClass
      * @return array<string, class-string>
      */
@@ -600,9 +547,6 @@ class InstallCommand extends Command
         return $options;
     }
 
-    /**
-     * Configures a database connection
-     */
     private function configureDatabaseConnection(): void
     {
         if (config('database.connections.redline') !== null) {
@@ -636,8 +580,6 @@ class InstallCommand extends Command
     }
 
     /**
-     * Executes the `composer require` command to install the specified package.
-     *
      * @param  string  $package  The name of the package to be installed via Composer.
      * @return bool Whether the package was installed automatically.
      *

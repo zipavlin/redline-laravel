@@ -24,8 +24,8 @@ beforeEach(function () {
 });
 
 /**
- * Authorization headers for a SPECIFIC user (unlike the Pest authHeaders()
- * helper, which always mints a fresh one - parity runs reuse one caller).
+ * Authorization headers for a specific user (unlike authHeaders(), which always
+ * mints a fresh one - parity runs reuse one caller).
  *
  * @return array<string, string>
  */
@@ -57,10 +57,6 @@ function membersOf(string $reportId): array
         ->pluck('user_id')
         ->all();
 }
-
-// ---------------------------------------------------------------------------
-// report_create vs POST /report
-// ---------------------------------------------------------------------------
 
 it('persists an identical sanitized report and notification through HTTP and MCP', function () {
     Mail::fake();
@@ -142,10 +138,6 @@ it('groups a widget POST and an MCP call under one derived location', function (
 
     expect($aggregate)->toBe([$location => 2]);
 });
-
-// ---------------------------------------------------------------------------
-// report_update_status vs PATCH /report/{id}/status
-// ---------------------------------------------------------------------------
 
 it('triggers the same acceptor assignment on a noticed -> progress claim', function () {
     $author = makeMcpCallerUser('reporter');
@@ -229,10 +221,6 @@ it('matches the HTTP per-role transition matrix', function (string $role, string
     'reporter claims a strangers report' => ['reporter', 'noticed', 'progress', false],
     'admin acts like a developer' => ['admin', 'new', 'noticed', true],
 ]);
-
-// ---------------------------------------------------------------------------
-// comment_create vs POST /report/{id}/comment
-// ---------------------------------------------------------------------------
 
 it('stores identically sanitized comments through HTTP and MCP', function () {
     config(['redline.features' => ['comments']]);

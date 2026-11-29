@@ -14,8 +14,8 @@ use Zipavlin\Redline\Tests\TestCase;
 
 /**
  * Route lifecycle for the MCP mount: feature gate at boot, LaravelAuthProvider
- * wiring, middleware composition, and the route:cache round trip that used to
- * silently drop the package's whole HTTP surface.
+ * wiring, middleware composition, and the route:cache round trip that once
+ * silently dropped the package's whole HTTP surface.
  */
 it('the named mcp route mounts with pinned middleware', function () {
     $route = app('router')->getRoutes()->getByName('redline.mcp');

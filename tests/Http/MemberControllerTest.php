@@ -9,9 +9,7 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers - names are global across the Pest process, keep them unique.
-// ---------------------------------------------------------------------------
+// Helpers are global across the Pest process - keep their names unique.
 
 /** A report authored by a fresh reporter, plus that author. */
 function memberTarget(array $overrides = []): array
@@ -40,10 +38,6 @@ function memberUser(string $name, string $email, string $role = 'developer'): Us
 {
     return app(User::class)->create(['name' => $name, 'email' => $email, 'role' => $role]);
 }
-
-// ---------------------------------------------------------------------------
-// POST - additive + idempotent, gated by Operation::UPDATE
-// ---------------------------------------------------------------------------
 
 it('lets a developer add a member and returns the member list with initials', function () {
     ['report' => $report] = memberTarget();
@@ -132,10 +126,6 @@ it('lets the report author (a reporter) add a member', function () {
         ['Authorization' => 'Bearer '.makeAuthToken($author->toArray())],
     )->assertStatus(200)->assertJsonCount(1, 'members');
 });
-
-// ---------------------------------------------------------------------------
-// DELETE - idempotent, returns the remaining list
-// ---------------------------------------------------------------------------
 
 it('removes the pair on DELETE and returns the remaining members', function () {
     ['report' => $report] = memberTarget();
@@ -323,10 +313,6 @@ it('collapses a duplicated self id to a single removal for a non-author reporter
         ->and(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// Read surface - include[members] / :count / :exists
-// ---------------------------------------------------------------------------
-
 it('exposes members via include[] sorted by name then id', function () {
     ['report' => $report] = memberTarget();
     $zoe = memberUser('Zoe Zulu', 'zoe@example.com');
@@ -364,10 +350,6 @@ it('serializes members:count/exists as target-named members_count/members_exists
     expect($filled['members_count'])->toBe(1)
         ->and($filled['members_exists'])->toBeTrue();
 });
-
-// ---------------------------------------------------------------------------
-// Read surface - filter[member]
-// ---------------------------------------------------------------------------
 
 it('filters reports by member and by member:in', function () {
     $member = makeUser('developer');
@@ -443,10 +425,6 @@ it('treats filter[member:not] as negation of the whole membership predicate', fu
     expect($result)->toBe([]);
 });
 
-// ---------------------------------------------------------------------------
-// Cleanup - FK cascade on both parent deletions
-// ---------------------------------------------------------------------------
-
 it('removes a report members when the report is deleted', function () {
     ['report' => $report] = memberTarget();
     $member = memberUser('Assigned Dev', 'report-cleanup@example.com');
@@ -467,10 +445,6 @@ it('removes a user members when the user is deleted', function () {
     expect(DB::connection('redline')->table('redline_members')->where('user_id', $member->id)->count())->toBe(0)
         ->and(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(0);
 });
-
-// ---------------------------------------------------------------------------
-// Review follow-ups - strict filters, membership eligibility, operator coverage
-// ---------------------------------------------------------------------------
 
 it('refuses to add a pending user with 422', function () {
     ['report' => $report] = memberTarget();
@@ -547,10 +521,6 @@ it('lets an admin add a member', function () {
         authHeaders('admin'),
     )->assertStatus(200)->assertJsonCount(1, 'members');
 });
-
-// ---------------------------------------------------------------------------
-// Author exclusion - the author is never a member
-// ---------------------------------------------------------------------------
 
 it('treats the report author as a no-op member', function () {
     ['report' => $report, 'author' => $author] = memberTarget();

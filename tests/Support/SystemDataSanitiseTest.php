@@ -3,18 +3,10 @@
 use Illuminate\Support\Facades\Log;
 use Zipavlin\Redline\Support\SystemData;
 
-// ---------------------------------------------------------------------------
-// No data
-// ---------------------------------------------------------------------------
-
 it('treats null and empty input as no system data', function () {
     expect(SystemData::sanitise(null))->toBeNull()
         ->and(SystemData::sanitise([]))->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Pass-through
-// ---------------------------------------------------------------------------
 
 it('keeps a valid free-form payload intact', function () {
     $system = [
@@ -28,10 +20,6 @@ it('keeps a valid free-form payload intact', function () {
 
     expect(SystemData::sanitise($system))->toBe($system);
 });
-
-// ---------------------------------------------------------------------------
-// Names: pattern AND reserved blocklist
-// ---------------------------------------------------------------------------
 
 it('drops section names that do not match the pattern', function () {
     Log::shouldReceive('warning')->times(4);
@@ -59,10 +47,6 @@ it('drops every reserved name as a section and as a nested key, even where the p
 
     expect($system)->toBe(['extra' => ['good' => 3]]);
 });
-
-// ---------------------------------------------------------------------------
-// Limits
-// ---------------------------------------------------------------------------
 
 it('keeps a free-form array of more than 64 items intact - the contract caps objects only', function () {
     $tags = array_map(fn (int $i) => "item_$i", range(1, 100));
@@ -254,10 +238,6 @@ it('keeps a container at depth 5 and drops one at depth 6', function () {
     expect($system['tree']['a']['b']['c']['d'])->toBe([]);
 });
 
-// ---------------------------------------------------------------------------
-// Specified shapes: browser and os
-// ---------------------------------------------------------------------------
-
 it('keeps a fully valid browser section, user_agent included', function () {
     $browser = [
         'name' => 'Chrome',
@@ -299,10 +279,6 @@ it('drops an os key of the wrong type or outside the shape, and keeps an os miss
         ->and($system['other'])->toBe(['name' => 'Linux']);
 });
 
-// ---------------------------------------------------------------------------
-// Serialized size
-// ---------------------------------------------------------------------------
-
 it('trims a payload over 16 KB serialized until the limit holds', function () {
     Log::shouldReceive('warning')->atLeast()->once();
 
@@ -316,10 +292,6 @@ it('trims a payload over 16 KB serialized until the limit holds', function () {
     expect($result)->not->toBeNull()
         ->and(strlen(json_encode($result)))->toBeLessThanOrEqual(16384);
 });
-
-// ---------------------------------------------------------------------------
-// Emptied sections
-// ---------------------------------------------------------------------------
 
 it('omits a section emptied by drops instead of storing it empty', function () {
     Log::shouldReceive('warning')->once();
@@ -338,10 +310,6 @@ it('returns null when every section is dropped', function () {
     expect(SystemData::sanitise(['broken' => ['Bad!' => 1]]))->toBeNull();
 });
 
-// ---------------------------------------------------------------------------
-// Non-finite numbers
-// ---------------------------------------------------------------------------
-
 it('drops a non-finite number in a free-form object with a warning', function () {
     Log::shouldReceive('warning')->once()->withArgs(
         fn (string $message) => str_contains($message, 'extra.wide'),
@@ -349,10 +317,6 @@ it('drops a non-finite number in a free-form object with a warning', function ()
 
     expect(SystemData::sanitise(['extra' => ['wide' => INF, 'fine' => 1]]))->toBe(['extra' => ['fine' => 1]]);
 });
-
-// ---------------------------------------------------------------------------
-// Warnings: the log sink is safe for hostile names
-// ---------------------------------------------------------------------------
 
 it('flattens control characters in a hostile section name and keeps the printable text', function () {
     $messages = [];
@@ -381,10 +345,6 @@ it('caps a warning message at 512 characters', function () {
 
     expect(mb_strlen($messages[0]))->toBeLessThanOrEqual(512);
 });
-
-// ---------------------------------------------------------------------------
-// Warnings: one per violation
-// ---------------------------------------------------------------------------
 
 it('logs exactly one warning per violation, naming what was dropped and why', function () {
     $messages = [];

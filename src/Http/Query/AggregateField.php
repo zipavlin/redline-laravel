@@ -8,18 +8,7 @@ use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\QueryOperator;
 
 /**
- * One aggregatable target in a resource's {@see QuerySchema}, reached via
- * GET /{resource}/aggregate. Two independent operators:
- *
- *   count   With an explicit value list (`aggregate[status:count]=unresolved,resolved`),
- *           counts rows per bucket by re-running the *same* filter semantics used for
- *           `filter[<target>]` - so `status`'s group-vs-concrete resolution applies here
- *           too. Because that reuses the sibling FilterField, the bucketed form is
- *           computed by ResourceQuery rather than here - see ResourceQuery::countBuckets().
- *           Without a value (`aggregate[location:count]`), counts rows grouped
- *           by the plain `$column` instead - that form is self-contained, see compute().
- *   unique  Returns a distinct value set (not a scalar) via $uniqueResolver - e.g. the
- *           distinct authors among rows matching the current filters.
+ * One aggregatable target in a resource's QuerySchema - a grouped count or a distinct value set.
  */
 final class AggregateField
 {
@@ -61,9 +50,8 @@ final class AggregateField
     }
 
     /**
-     * Compute this aggregate when no explicit value list was given - grouped
-     * count (optionally nested by $groupBy) for `count`, or the resolver's
-     * distinct value set for `unique`.
+     * Compute the aggregate for entries with no explicit value list - a grouped count,
+     * optionally nested by $groupBy, or the unique resolver's distinct set.
      */
     public function compute(Builder $baseQuery, string $operator, ?string $groupBy): mixed
     {

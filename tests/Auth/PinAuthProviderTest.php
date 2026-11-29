@@ -7,10 +7,6 @@ beforeEach(function () {
     $this->auth = new PinAuthProvider;
 });
 
-// ---------------------------------------------------------------------------
-// validate() - PIN matching
-// ---------------------------------------------------------------------------
-
 it('returns no errors when the reporter PIN matches', function () {
     config(['redline.auth.pin.reporter' => 'rep-pin', 'redline.auth.pin.developer' => null]);
 
@@ -70,10 +66,7 @@ it('is case-sensitive', function () {
         ]))->toBeEmpty();
 });
 
-// ---------------------------------------------------------------------------
-// validate() - numeric PINs (the widget may submit the PIN as a JSON number)
-// ---------------------------------------------------------------------------
-
+// The widget may submit the PIN as a JSON number.
 it('accepts a numeric PIN', function () {
     config(['redline.auth.pin.developer' => '1234', 'redline.auth.pin.reporter' => null]);
 
@@ -109,10 +102,6 @@ it('registers a user with a numeric PIN and keeps the string match working', fun
 
     expect($numeric->role->value)->toBe('developer');
 });
-
-// ---------------------------------------------------------------------------
-// register() - role from the matched PIN
-// ---------------------------------------------------------------------------
 
 it('registers an approved guest account with the guest PIN', function () {
     config([
@@ -161,17 +150,9 @@ it('registers a developer with the developer PIN', function () {
         ->and($developer->status)->toBe('approved');
 });
 
-// ---------------------------------------------------------------------------
-// canSelectRole() - always false for PinAuthProvider
-// ---------------------------------------------------------------------------
-
 it('canSelectRole returns false', function () {
     expect($this->auth->canSelectRole())->toBeFalse();
 });
-
-// ---------------------------------------------------------------------------
-// fields() - declares the PIN field
-// ---------------------------------------------------------------------------
 
 it('declares a single pin field', function () {
     $fields = $this->auth->fields();

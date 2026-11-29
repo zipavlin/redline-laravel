@@ -18,10 +18,7 @@ use Zipavlin\Redline\RedlineServiceProvider;
 
 /**
  * The Redline MCP server exposed at `{redline.path}/api/mcp`.
- *
- * Mounted only when the `mcp` feature is enabled (see RedlineServiceProvider);
- * everything else - bearer-only `rlm_` auth, rate limiting, per-request feature
- * enforcement - is decided by the route middleware, not here.
+ * Mounted only when the `mcp` feature is enabled.
  */
 #[Name('redline')]
 #[Instructions(<<<'MARKDOWN'
@@ -47,10 +44,7 @@ use Zipavlin\Redline\RedlineServiceProvider;
 class RedlineServer extends Server
 {
     /**
-     * The code-level default tool list. `config('redline.mcp.tools')` is merged
-     * UNDER this (see mergeToolLists()): a host's published config arrives
-     * through mergeConfigFrom and may be `null`, a partial array, or stale - it
-     * can add tools, but can never blank or replace these defaults.
+     * Configured tools merge UNDER these, so a host config can add tools but never blank them.
      */
     public const DEFAULT_TOOLS = [
         ReportListTool::class,
@@ -66,11 +60,7 @@ class RedlineServer extends Server
     protected string $version = '1.0.0';
 
     /**
-     * The live package version replaces the static default when connected. Set
-     * in boot() because PHP attributes require compile-time constants - and a
-     * `#[Version]` attribute would win over the property (ServerContext
-     * resolves the attribute first), pinning the version and defeating the
-     * runtime lookup entirely. No attribute is present on purpose.
+     * Runtime lookup instead of a `#[Version]` attribute, which would resolve first and pin it.
      */
     protected function boot(): void
     {
@@ -79,9 +69,6 @@ class RedlineServer extends Server
     }
 
     /**
-     * The effective tool list: the code defaults first, then whatever else the
-     * host's published `redline.mcp.tools` adds (see mergeToolLists()).
-     *
      * @return array<int, class-string<Tool>>
      */
     public static function toolClasses(): array
@@ -90,17 +77,8 @@ class RedlineServer extends Server
     }
 
     /**
-     * Merge a configured tool list UNDER the code defaults. The configured
-     * value is a flat class-string list, so the deep-merge direction the plan
-     * fixes ("host config merges UNDER the code defaults, never replaces
-     * them") reduces here to a deduplicated union: defaults stay first, host
-     * additions are appended, and every entry must name an existing Tool
-     * subclass - a typo'd class fails loudly, mirroring how an unknown
-     * REDLINE_FEATURES value is a config error rather than a silent drop.
-     *
-     * Tolerance: `null` and non-array values degrade to "defaults only" (the
-     * published config legitimately ships with no tools entry yet), while a
-     * bounded entry that is genuinely wrong is an error, not silence.
+     * Defaults stay first and host additions are appended, deduplicated. `null` or a
+     * non-array value means defaults only; a wrong entry throws rather than being dropped.
      *
      * @param  array<int, class-string<Tool>>  $defaults
      * @return array<int, class-string<Tool>>

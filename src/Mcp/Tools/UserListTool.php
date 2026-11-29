@@ -18,10 +18,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Abilities;
 
 /**
- * `user_list` - the compact roster an agent needs to resolve people for
- * member assignment. Read-only, grammar-driven and role-gated through
- * `UserActions::list()` - the exact user list the HTTP endpoint serves, so
- * its visibility (email is PII, developer+ only) cannot drift from HTTP.
+ * `user_list` - the compact roster from UserActions::list(), sharing the HTTP
+ * visibility (email is developer+ only), so the two cannot drift.
  */
 #[IsReadOnly]
 class UserListTool extends Tool
@@ -58,9 +56,6 @@ class UserListTool extends Tool
 
     public function handle(Request $mcp, HttpRequest $incoming): Response
     {
-        // The grammar reads the user through the synthetic request's resolver;
-        // arriving here without one (the middleware chain guarantees it on the
-        // wire) must fail loudly instead of silently matching zero rows.
         $user = $this->caller($incoming);
 
         if ($user === null) {
@@ -68,10 +63,6 @@ class UserListTool extends Tool
         }
 
         try {
-            // The shared grammar-driven listing HTTP GET /user runs, with the
-            // caller's role gate - every approved caller, a guest included,
-            // gets rows; a caller UserActions rejects surfaces the forbidden
-            // error, never a 500.
             $listing = $this->actions->list($this->queryRequest($this->rowsQuery($user, $mcp->all()), $user));
         } catch (ForbiddenAction $exception) {
             return Response::error($exception->getMessage());
@@ -83,10 +74,7 @@ class UserListTool extends Tool
     }
 
     /**
-     * The compact projection: name and role for every caller; email joins
-     * the includes only for developer tokens, exactly like the HTTP
-     * include[] gate does (a denial there is an explicit 422, so a caller
-     * without the gate is never sent the key in the first place).
+     * Email joins only for developer tokens, exactly like the HTTP include[] gate.
      *
      * @return array<string, mixed>
      */

@@ -11,9 +11,8 @@ beforeEach(function () {
 /**
  * Attach the raw (unencrypted) package cookies to the next JSON request.
  *
- * JSON test requests only carry cookies when credentials are enabled, and
- * defaultCookies would be encrypted - the package cookies are exempt from
- * encryption (EncryptCookies::except), so they must be sent raw.
+ * JSON test requests carry cookies only with credentials enabled, and
+ * defaultCookies would be encrypted while the package cookies are exempt.
  *
  * @param  array<string, string>  $cookies
  */
@@ -46,10 +45,6 @@ function registerAndGrabCookies(string $email = 'jane@example.com'): array
 
     return [$token, $csrf];
 }
-
-// ---------------------------------------------------------------------------
-// P1 - CSRF enforcement on cookie-authenticated mutations
-// ---------------------------------------------------------------------------
 
 it('rejects a cookie-authenticated POST /report without the X-Redline-CSRF header', function () {
     [$token, $csrf] = registerAndGrabCookies();
@@ -90,10 +85,6 @@ it('does not require CSRF for a cookie-authenticated GET /report', function () {
         ->assertStatus(200);
 });
 
-// ---------------------------------------------------------------------------
-// P1 - Origin defense-in-depth on cookie-authenticated mutations
-// ---------------------------------------------------------------------------
-
 it('rejects a cookie-authenticated POST /report from a foreign Origin', function () {
     [$token, $csrf] = registerAndGrabCookies();
 
@@ -130,10 +121,6 @@ it('accepts a cookie-authenticated POST /report from an origin listed in allowed
         ->assertStatus(201);
 });
 
-// ---------------------------------------------------------------------------
-// Logout - both cookies must be cleared
-// ---------------------------------------------------------------------------
-
 it('clears both the auth and CSRF cookies on logout', function () {
     [$token, $csrf] = registerAndGrabCookies();
 
@@ -159,10 +146,6 @@ it('clears both the auth and CSRF cookies on logout', function () {
             ->and($cookie->getPath())->toBe('/');
     }
 });
-
-// ---------------------------------------------------------------------------
-// Removed guest path - the origin refusal is gone
-// ---------------------------------------------------------------------------
 
 it('answers the auth-denied envelope, not the retired origin refusal, to a tokenless report with a foreign Origin', function () {
     $this->postJson('/redline/api/report', makeReportData(), ['Origin' => 'https://evil.example'])

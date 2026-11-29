@@ -16,9 +16,7 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers - names are global across the Pest process, keep them unique.
-// ---------------------------------------------------------------------------
+// Helper function names are global across the Pest process - keep them unique.
 
 function v5User(string $role = 'reporter', array $overrides = []): User
 {
@@ -60,10 +58,6 @@ function v5Headers(array|User $user): array
 {
     return ['Authorization' => 'Bearer '.makeAuthToken($user instanceof User ? $user->toArray() : $user)];
 }
-
-// ---------------------------------------------------------------------------
-// A. HTTP 403 envelope texts
-// ---------------------------------------------------------------------------
 
 it('renders the policy refusal as the plain Forbidden. envelope', function () {
     $report = v5Report(makeUser('reporter'));
@@ -115,10 +109,6 @@ it('renders an illegal status move as the plain terse Invalid status transition.
     expect($response->json('message'))->toBe('Invalid status transition.');
 });
 
-// ---------------------------------------------------------------------------
-// B. Grammar include 422 vs the system include's silent omission
-// ---------------------------------------------------------------------------
-
 it('rejects a non-developer email include with the named 422 and allows a developer', function () {
     $denied = $this->getJson('/redline/api/user?include[]=name&include[]=email', authHeaders('reporter'));
 
@@ -155,10 +145,6 @@ it('silently omits the system include for a non-developer while a developer sees
         ->and($broad['system']['browser'])->not->toHaveKey('user_agent')
         ->and(json_encode($broad))->not->toContain('UA-MUST-NOT-LEAK');
 });
-
-// ---------------------------------------------------------------------------
-// C. Guest and pending admission
-// ---------------------------------------------------------------------------
 
 it('refuses a tokenless report with the auth-denied envelope', function () {
     $response = $this->postJson('/redline/api/report', makeReportData());
@@ -198,10 +184,6 @@ it('refuses a pending account at admission with the auth-denied envelope', funct
         'error' => 'unauthenticated',
     ]);
 });
-
-// ---------------------------------------------------------------------------
-// D. MCP tool errors and per-surface shapes
-// ---------------------------------------------------------------------------
 
 it('answers an illegal MCP status move with the role allowed-targets list', function () {
     $report = v5Report(makeUser('reporter'));
@@ -283,10 +265,6 @@ it('keeps the members list HTTP-only on a status change', function () {
         ->and($mcpBody)->not->toHaveKey('members');
 });
 
-// ---------------------------------------------------------------------------
-// E. Auto-acknowledge vs explicit mark_noticed
-// ---------------------------------------------------------------------------
-
 it('auto-acknowledges a new report on HTTP show for a developer only', function () {
     $author = makeUser('reporter');
 
@@ -336,10 +314,6 @@ it('refuses the explicit MCP acknowledge for a non-developer', function () {
         ->and(mcpToolText($response))->toBe('Only developers may mark a report noticed.')
         ->and($report->fresh()->status)->toBe('new');
 });
-
-// ---------------------------------------------------------------------------
-// F. Members
-// ---------------------------------------------------------------------------
 
 it('lets an eligible non-author reporter remove exactly themselves', function () {
     $author = v5User('reporter');
@@ -441,10 +415,6 @@ it('removes members idempotently and never validates an unknown id on remove', f
         ->and(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// G. Last-admin guards
-// ---------------------------------------------------------------------------
-
 it('refuses to demote the last remaining admin', function () {
     $admin = v5User('admin');
 
@@ -468,10 +438,6 @@ it('refuses to delete the last remaining admin', function () {
 
     expect(app(User::class)->find($admin->id))->not->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// H. Per-surface email rules
-// ---------------------------------------------------------------------------
 
 it('keeps the report author email out of the default projection but available on request', function () {
     $author = v5User('reporter');

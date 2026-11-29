@@ -12,19 +12,11 @@ beforeEach(function () {
     $this->app->singleton(AuthProvider::class, OpenAuthProvider::class);
 });
 
-// ---------------------------------------------------------------------------
-// Public-ness
-// ---------------------------------------------------------------------------
-
 it('is public - returns 200 with no auth and no cookies', function () {
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
         ->assertJsonPath('version', 5);
 });
-
-// ---------------------------------------------------------------------------
-// Features
-// ---------------------------------------------------------------------------
 
 it('advertises every enabled feature in enum order', function () {
     // The test harness wires all Feature cases on before boot.
@@ -48,10 +40,6 @@ it('advertises no features when none are enabled', function () {
         ->assertStatus(200)
         ->assertJsonPath('features', []);
 });
-
-// ---------------------------------------------------------------------------
-// Capabilities
-// ---------------------------------------------------------------------------
 
 it('carries no guest_reporting capability', function () {
     $this->getJson('/redline/api/bootstrap')
@@ -97,10 +85,6 @@ it('exposes DomainAuthProvider requires_email_verification', function () {
         ->assertJsonPath('capabilities.auth.requires_email_verification', true);
 });
 
-// ---------------------------------------------------------------------------
-// Mail
-// ---------------------------------------------------------------------------
-
 it('reports mail.configured false for log/array/null mailers and true for a real one', function () {
     foreach (['log', 'array', 'null'] as $mailer) {
         config(['mail.default' => $mailer]);
@@ -117,10 +101,6 @@ it('reports mail.configured false for log/array/null mailers and true for a real
         ->assertJsonPath('capabilities.mail.configured', true);
 });
 
-// ---------------------------------------------------------------------------
-// CSRF names
-// ---------------------------------------------------------------------------
-
 it('reports the configured csrf cookie and header names', function () {
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
@@ -134,10 +114,6 @@ it('reports the configured csrf cookie and header names', function () {
         ->assertJsonPath('csrf.cookie', 'my_csrf')
         ->assertJsonPath('csrf.header', 'X-My-CSRF');
 });
-
-// ---------------------------------------------------------------------------
-// Security
-// ---------------------------------------------------------------------------
 
 it('does not leak secrets', function () {
     $body = $this->get('/redline/api/bootstrap')->getContent();

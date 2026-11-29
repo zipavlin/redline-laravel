@@ -9,13 +9,7 @@ use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Report;
 
-/**
- * The Actions layer's domain exceptions are HTTP exceptions by construction:
- * ForbiddenAction -> 403 with its own message, FeatureDisabled -> 403 "Feature
- * disabled.", a wrong parent -> the bare 404 - every body byte-identical to the
- * `abort()` envelopes the controllers used to throw themselves, with no
- * per-controller try/catch and no renderer registration.
- */
+/** Domain exceptions render as the same HTTP envelopes the controllers used to throw, with no per-controller handling. */
 beforeEach(fn () => ensureRedlineDirectories());
 
 function apiExceptionRequest(): Request
@@ -26,9 +20,6 @@ function apiExceptionRequest(): Request
     return $request;
 }
 
-/**
- * A report row (the model) authored by the given user array.
- */
 function reportFixtureBy(array $owner, array $overrides = []): Report
 {
     return app(Report::class)->create([
@@ -40,10 +31,6 @@ function reportFixtureBy(array $owner, array $overrides = []): Report
         ...$overrides,
     ]);
 }
-
-// ---------------------------------------------------------------------------
-// Over the wire - every reachable domain exception, exact envelope
-// ---------------------------------------------------------------------------
 
 it('renders ForbiddenAction as the API 403 envelope with its own message', function () {
     $owner = makeUser('reporter');
@@ -102,10 +89,6 @@ it('renders a wrong-parent row as the bare 404', function () {
     )->assertStatus(404)
         ->assertJson(['message' => '']);
 });
-
-// ---------------------------------------------------------------------------
-// Byte parity - the renderer's output equals the abort() envelope it replaced
-// ---------------------------------------------------------------------------
 
 it('produces byte-identical bodies to the abort() envelopes it replaced', function () {
     // The production envelope ({message} only); the test default's debug

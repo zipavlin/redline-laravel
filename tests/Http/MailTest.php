@@ -110,12 +110,9 @@ it('emails a signed reset link on forgot-password (and stays uniform for unknown
     Mail::fake();
     $user = makeUser('reporter');
 
-    // Unknown email - still 200, no mail.
     $this->postJson('/redline/api/auth/forgot-password', ['email' => 'ghost@example.com'])->assertStatus(200);
     Mail::assertNothingSent();
 
-    // Known email - 200 + a reset mail addressed to the requester, carrying the
-    // signed query and rendering the reset button.
     $this->postJson('/redline/api/auth/forgot-password', ['email' => $user['email']])->assertStatus(200);
     Mail::assertSent(PasswordResetMail::class, function (PasswordResetMail $mail) use ($user) {
         $html = $mail->render();
@@ -155,11 +152,9 @@ it('resets the password via a valid signed link and revokes old tokens', functio
     $this->postJson('/redline/api/auth/reset-password?'.$query, ['password' => 'brandnew123'])
         ->assertStatus(200);
 
-    // Old token is now revoked (token_version bumped).
     $this->getJson('/redline/api/auth/me', $oldToken)->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated']);
 
-    // The new password works.
     expect(Hash::check('brandnew123', app(User::class)->find($user->id)->password))->toBeTrue();
 });
 

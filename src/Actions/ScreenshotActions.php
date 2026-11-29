@@ -16,19 +16,15 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
- * THE screenshot path (read, upload, binary serve) - verbatim port of
- * ScreenshotController. The "not found" / "already exists" outcomes return a
- * null model so the controller keeps shaping their data envelopes; the
- * authorization and feature gates refuse through the shared exceptions.
+ * The screenshot path (read, upload, binary serve); a null result means
+ * "not found" or "already exists", which the controller turns into its envelope.
  */
 class ScreenshotActions extends Action
 {
     public function __construct(private readonly StorageProvider $storage) {}
 
     /**
-     * The report's one screenshot (HTTP GET /report/{report}/screenshot).
-     * Null when the report has none (the controller answers its 404 data
-     * envelope).
+     * The report's one screenshot, or null when it has none.
      */
     public function get(User $user, Report $report): ?Screenshot
     {
@@ -40,9 +36,7 @@ class ScreenshotActions extends Action
     }
 
     /**
-     * Upload a PNG for the report (max 5 MB). Null when the report already
-     * has a screenshot (the controller answers its 409 data envelope) - the
-     * report-owned upload stays its one media row.
+     * Uploads the report's PNG (max 5 MB); null when it already has one.
      */
     public function store(User $user, Report $report, Request $request): ?Screenshot
     {
@@ -69,10 +63,7 @@ class ScreenshotActions extends Action
     }
 
     /**
-     * Serve the stored PNG file to the caller (HTTP GET
-     * /report/{report}/screenshot/{screenshot}/binary). Null when the row's
-     * stored name is unusable, so the controller answers its own 404 envelope -
-     * the same null-outcome contract get() and store() keep.
+     * Serves the stored PNG; null when the row's stored name is unusable.
      */
     public function binary(User $user, Report $report, Screenshot $screenshot): ?BinaryFileResponse
     {
@@ -88,9 +79,6 @@ class ScreenshotActions extends Action
         return response()->file($this->absolutePath($plainName));
     }
 
-    /**
-     * The absolute path of a screenshot file inside the screenshot directory.
-     */
     public function absolutePath(string $plainName): string
     {
         return $this->storage->screenshotPath().DIRECTORY_SEPARATOR.$plainName;

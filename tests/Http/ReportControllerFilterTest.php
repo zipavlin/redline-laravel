@@ -9,10 +9,6 @@ beforeEach(function () {
     $this->devHeaders = authHeaders('developer');
 });
 
-// ---------------------------------------------------------------------------
-// Helper - create a report directly via models.
-// ---------------------------------------------------------------------------
-
 function storeReport(array $overrides = []): string
 {
     $user = app(User::class)->firstOrCreate(
@@ -30,10 +26,6 @@ function storeReport(array $overrides = []): string
 
     return $report->id;
 }
-
-// ---------------------------------------------------------------------------
-// Happy path - the widget's old ?url_key= mode is now filter[location]=
-// ---------------------------------------------------------------------------
 
 it('returns an empty data array when the location filter matches nothing', function () {
     $body = $this->getJson('/redline/api/report?filter[location]=/nonexistent', $this->devHeaders)
@@ -159,10 +151,6 @@ it('treats filter[status]=resolved as a superset of filter[status]=done', functi
         ->and($doneOnly)->toHaveCount(1)
         ->and($doneOnly[0]['status'])->toBe('done');
 });
-
-// ---------------------------------------------------------------------------
-// Priority - concrete enum values, base-row field, enum-ordered sort
-// ---------------------------------------------------------------------------
 
 it('carries priority in the base row without being asked for via include[]', function () {
     storeReport(['location' => '/page', 'priority' => 'critical']);
@@ -391,10 +379,6 @@ it('rejects a non-sortable attribute with 422', function () {
     $this->getJson('/redline/api/report?sort[body]=desc', $this->devHeaders)->assertStatus(422);
 });
 
-// ---------------------------------------------------------------------------
-// Due dates - virtual `due` state filter, raw `due_at` date filter, nulls-last sort
-// ---------------------------------------------------------------------------
-
 it('carries due_at in the base row without being asked for via include[]', function () {
     storeReport(['location' => '/page', 'due_at' => Carbon::parse('2026-10-06T09:00:00Z')]);
 
@@ -548,19 +532,11 @@ it('breaks a due_at tie with a secondary created_at sort', function () {
     expect(collect($body)->pluck('id')->all())->toBe([$second, $first]);
 });
 
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
-
 it('denies the request with 403 and the error marker when no token is provided', function () {
     $this->getJson('/redline/api/report')
         ->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated']);
 });
-
-// ---------------------------------------------------------------------------
-// Guest - read reach is the guest's own rows
-// ---------------------------------------------------------------------------
 
 it('lists and views only its own reports for a guest', function () {
     $guest = makeUser('guest');

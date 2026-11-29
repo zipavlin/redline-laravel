@@ -15,23 +15,15 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\PageLocation;
 
 /**
- * `report_create` - file a bug report through the shared Actions layer.
- *
- * Shape is the HTTP POST /report contract (MCP contract section 3), with two
- * deliberate tightenings: pin.x/pin.y are REQUIRED whenever a pin is given,
- * `location` is not an input - the server derives the page grouping key
- * stored as `location` from `url` - and `element` is capped at 512 characters
- * (the MCP contract's limit; the cap is deliberately NOT on the shared store
- * rules, so POST /report keeps accepting whatever a host's own widget
- * generates).
- * Media (screenshot/video) stays out - agents attach it through the HTTP
- * upload endpoints with the same bearer token.
+ * `report_create` - files a bug report through the shared Actions layer, with the
+ * MCP-only tightenings: both pin coordinates required, derived `location`, and a
+ * capped `element`. Media stays out - agents attach it through the HTTP uploads.
  */
 class ReportCreateTool extends Tool
 {
     use CanMapActionErrors;
 
-    /** The MCP contract's element cap (mcp.md); the shared HTTP store rules stay uncapped. */
+    /** The MCP contract's element cap; the shared HTTP store rules stay uncapped. */
     private const ELEMENT_MAX_LENGTH = 512;
 
     public function __construct(private readonly ReportActions $actions) {}
@@ -113,10 +105,8 @@ class ReportCreateTool extends Tool
             return $this->unauthenticatedResponse();
         }
 
-        // Absent-but-null arguments are dropped, never sent as null: the
-        // shared store rules run exactly like HTTP, where an unsent
-        // priority/element/pin key is REMOVED by `sometimes`/`nullable` rather
-        // than validated against null.
+        // Null arguments are dropped, never sent: an unsent key is REMOVED by
+        // `sometimes`/`nullable` in the shared store rules, not validated against null.
         $arguments = array_filter([
             'url' => $mcp->get('url'),
             'body' => $mcp->get('body'),
@@ -147,11 +137,8 @@ class ReportCreateTool extends Tool
     }
 
     /**
-     * The inputs tightened beyond the HTTP rule set (MCP contract): a pin
-     * carries both coordinates, and `element` is capped at 512 characters.
-     * Everything else validates on the shared store rules, which HTTP runs too -
-     * the cap is MCP-only on purpose, because api.md documents `element` as a
-     * bare optional string for the widget, which can generate long selectors.
+     * The tightenings beyond the HTTP rule set; everything else validates on the shared
+     * store rules, whose `element` stays uncapped for the widget's long selectors.
      *
      * @param  array<string, mixed>  $arguments
      */
@@ -166,11 +153,9 @@ class ReportCreateTool extends Tool
     }
 
     /**
-     * The stored `location` is the page grouping key, never an agent-supplied
-     * value (agents sent prose like `/ (hero description)` or unsorted keys,
-     * which fragmented the location groups) - derive it exactly like the
-     * widget would. An absent `url` stays with the shared store rules ("url
-     * required"); a non-absolute `url` fails on `url` itself.
+     * `location` is derived, never agent-supplied - agents sent prose values that
+     * fragmented the location groups. An absent `url` falls through to the shared
+     * required rule; a non-absolute one fails on `url` itself.
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>

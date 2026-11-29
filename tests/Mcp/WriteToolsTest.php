@@ -8,18 +8,13 @@ use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 
 /**
- * Milestone 2 write-tool matrix, driven through each tool's public handle()
- * (the method the MCP invoker resolves). persisted-state semantics shared
- * with HTTP live in WriteParityTest; this file covers each tool's own shape:
- * validation, feature gate, addressing and the actionable error texts.
+ * Write-tool matrix, driven through each tool's handle(); persisted-state
+ * semantics shared with HTTP live in WriteParityTest, while this file covers
+ * each tool's own shape: validation, feature gate, addressing and error texts.
  */
 beforeEach(function () {
     ensureRedlineDirectories();
 });
-
-// ---------------------------------------------------------------------------
-// report_create
-// ---------------------------------------------------------------------------
 
 it('report_create files a report for its user and echoes id + url', function () {
     $user = makeMcpCallerUser('developer');
@@ -178,10 +173,6 @@ it('report_create names the caller instead of silently writing nothing', functio
     expect(mcpToolText($response))->toBe('No authenticated Redline user on this request.');
 });
 
-// ---------------------------------------------------------------------------
-// comment_create
-// ---------------------------------------------------------------------------
-
 it('comment_create appends a sanitized comment for its user', function () {
     config(['redline.features' => ['comments']]);
 
@@ -247,10 +238,6 @@ it('comment_create refuses a doubly addressed call', function () {
 
     expect(mcpToolText($response))->toContain('not both');
 });
-
-// ---------------------------------------------------------------------------
-// report_update_status
-// ---------------------------------------------------------------------------
 
 it('report_update_status returns the updated report row', function () {
     $developer = makeMcpCallerUser('developer');

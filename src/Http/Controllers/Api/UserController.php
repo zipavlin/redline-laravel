@@ -8,10 +8,7 @@ use Illuminate\Http\Response;
 use Zipavlin\Redline\Actions\UserActions;
 
 /**
- * User management - thin over UserActions (the account lifecycle plus the
- * grammar-driven reads). Only the list is open to any authenticated role;
- * both the write gates and the grammar's per-role PII gates live in the
- * action / schema.
+ * User management, thin over UserActions; write and per-role PII gates live in the action and schema.
  */
 class UserController extends Controller
 {

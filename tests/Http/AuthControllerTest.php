@@ -12,10 +12,6 @@ beforeEach(function () {
     $this->app->singleton(AuthProvider::class, OpenAuthProvider::class);
 });
 
-// ---------------------------------------------------------------------------
-// Register - new user (OpenAuthProvider)
-// ---------------------------------------------------------------------------
-
 it('registers a new user and sets the auth + CSRF cookies without exposing the token', function () {
     $response = $this->postJson('/redline/api/auth/register', [
         'name' => 'Jane Tester',
@@ -47,14 +43,12 @@ it('registers a new user and sets the auth + CSRF cookies without exposing the t
 });
 
 it('does NOT auto-promote or grant admin via public registration by default', function () {
-    // Secure default: the first developer stays a developer...
     $dev = $this->postJson('/redline/api/auth/register', [
         'name' => 'First Dev', 'email' => 'dev@example.com', 'password' => 'secret123', 'role' => 'developer',
     ])->assertStatus(200)->json();
 
     expect($dev['user']['role'])->toBe('developer');
 
-    // ...and an explicit role=admin request is downgraded to reporter.
     $wannabe = $this->postJson('/redline/api/auth/register', [
         'name' => 'Wannabe', 'email' => 'admin@example.com', 'password' => 'secret123', 'role' => 'admin',
     ])->assertStatus(200)->json();
@@ -72,17 +66,11 @@ it('auto-promotes the first developer/admin when allow_self_admin is opted in', 
     expect($body['user']['role'])->toBe('admin');
 });
 
-// ---------------------------------------------------------------------------
-// Login - existing user
-// ---------------------------------------------------------------------------
-
 it('returns 200 and sets the auth cookie when logging in an existing user', function () {
-    // Register first.
     $this->postJson('/redline/api/auth/register', [
         'name' => 'Jane', 'email' => 'jane@example.com', 'password' => 'secret123', 'role' => 'reporter',
     ])->assertStatus(200);
 
-    // Login.
     $response = $this->postJson('/redline/api/auth/login', [
         'email' => 'jane@example.com', 'password' => 'secret123',
     ])->assertStatus(200);
@@ -92,7 +80,6 @@ it('returns 200 and sets the auth cookie when logging in an existing user', func
     expect($body)->toHaveKey('user')
         ->and($body)->not->toHaveKey('token');
 
-    // The JWT is delivered as an HttpOnly cookie, not in the JSON body.
     $tokenCookie = collect($response->baseResponse->headers->getCookies())
         ->first(fn ($c) => $c->getName() === 'redline_token');
 
@@ -155,10 +142,6 @@ it('returns the redline 422 envelope for malformed credentials', function () {
         ->and($body)->not->toHaveKey('message');
 });
 
-// ---------------------------------------------------------------------------
-// Login - Origin gate (all login modes)
-// ---------------------------------------------------------------------------
-
 it('rejects a credentials login carrying a foreign Origin with 403', function () {
     app(User::class)->create([
         'name' => 'Origin User', 'email' => 'origin@example.com',
@@ -182,10 +165,6 @@ it('accepts a credentials login from the same-origin Origin', function () {
         'email' => 'origin@example.com', 'password' => 'secret123',
     ], ['Origin' => url('/')])->assertStatus(200);
 });
-
-// ---------------------------------------------------------------------------
-// PIN provider
-// ---------------------------------------------------------------------------
 
 it('returns 422 with a pin error when no valid PIN is supplied', function () {
     $this->app->singleton(AuthProvider::class, PinAuthProvider::class);
@@ -248,10 +227,6 @@ it('returns 422 for a wrong numeric PIN', function () {
     expect(collect($body['errors'])->flatten()->implode(' '))->toContain('Incorrect PIN.');
 });
 
-// ---------------------------------------------------------------------------
-// Approval provider
-// ---------------------------------------------------------------------------
-
 it('returns 202 pending when using ApprovalAuthProvider', function () {
     $this->app->singleton(AuthProvider::class, ApprovalAuthProvider::class);
 
@@ -279,10 +254,6 @@ it('returns 202 pending when an existing pending user tries to log in', function
     ])->assertStatus(202);
 });
 
-// ---------------------------------------------------------------------------
-// Closed provider
-// ---------------------------------------------------------------------------
-
 it('returns 403 when registration is closed', function () {
     $this->app->singleton(AuthProvider::class, ClosedAuthProvider::class);
 
@@ -292,10 +263,6 @@ it('returns 403 when registration is closed', function () {
         'password' => 'secret123',
     ])->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
 
 // Register returns field-keyed 422 errors (`{ field: [messages] }`) so the
 // frontend can render per-field errors; these assertions flatten the map back
@@ -367,10 +334,6 @@ it('returns 422 when registering a case variant of an existing email', function 
     expect(app(User::class)->count())->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
-// Logout
-// ---------------------------------------------------------------------------
-
 it('returns 200 on logout', function () {
     $headers = authHeaders('reporter');
 
@@ -385,10 +348,6 @@ it('denies logout without a token with 403 and the error marker', function () {
         ->assertJson(['error' => 'unauthenticated']);
 });
 
-// ---------------------------------------------------------------------------
-// Security
-// ---------------------------------------------------------------------------
-
 it('never includes the password in any response', function () {
     $body = $this->postJson('/redline/api/auth/register', [
         'name' => 'Jane', 'email' => 'jane@example.com', 'password' => 'super-secret-pw', 'role' => 'reporter',
@@ -396,10 +355,6 @@ it('never includes the password in any response', function () {
 
     expect($body)->not->toContain('super-secret-pw');
 });
-
-// ---------------------------------------------------------------------------
-// PATCH /auth/me - self-service preferences
-// ---------------------------------------------------------------------------
 
 it('lets a user update their own notification preference via PATCH /auth/me', function () {
     $user = makeUser('developer');
@@ -412,7 +367,6 @@ it('lets a user update their own notification preference via PATCH /auth/me', fu
     expect($body['user']['notify_new_reports'])->toBeFalse()
         ->and(app(User::class)->find($user['id'])->notify_new_reports)->toBeFalse();
 
-    // And back on.
     $body = $this->patchJson('/redline/api/auth/me', ['notify_new_reports' => true], $headers)
         ->assertStatus(200)
         ->json();
@@ -463,7 +417,6 @@ it('rejects PATCH /auth/me with unknown or missing keys (whitelist-only body)', 
     $this->patchJson('/redline/api/auth/me', ['notify_new_reports' => 'yes'], $headers)->assertStatus(422);
     $this->patchJson('/redline/api/auth/me', ['walkthrough_seen' => 'yes'], $headers)->assertStatus(422);
 
-    // Nothing was changed.
     $fresh = app(User::class)->find($user['id']);
     expect($fresh->role->value)->toBe('developer')
         ->and($fresh->name)->toBe($user['name'])

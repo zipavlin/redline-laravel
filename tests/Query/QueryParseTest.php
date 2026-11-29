@@ -9,12 +9,9 @@ beforeEach(function () {
     $this->devHeaders = authHeaders('developer');
 });
 
-// ---------------------------------------------------------------------------
-// splitKey() / splitIncludeKey() - the first unit tests in this layer. Both
-// are private, so invoked via reflection; this is the only place bugs 2, 3,
-// and 6 (the wrong-destructure/strict-compare/dead-code bugs fixed in Steps
-// 0-2) are exercised without booting a full HTTP request against a DB.
-// ---------------------------------------------------------------------------
+// splitKey() / splitIncludeKey() are private, so they are invoked through
+// reflection here - the only direct unit coverage of the key grammar without a
+// full HTTP request against a DB.
 
 function invokeSplitKey(string $key): array
 {
@@ -68,11 +65,8 @@ it('splitIncludeKey: target.attribute shorthand', function () {
     expect(invokeSplitIncludeKey('author.initials'))->toBe(['author', 'initials', null]);
 });
 
-// ---------------------------------------------------------------------------
-// Collect-all-errors - the grammar's central invariant: every violation in
-// one request is reported together, never just the first one hit.
-// ---------------------------------------------------------------------------
-
+// The grammar's central invariant: every violation in one request is reported
+// together, never just the first one hit.
 it('reports every filter violation in one request, not just the first', function () {
     $response = $this->getJson('/redline/api/report?filter[nope]=1&filter[status:regex]=x&sort[body]=desc', $this->devHeaders)
         ->assertStatus(422)
@@ -80,10 +74,6 @@ it('reports every filter violation in one request, not just the first', function
 
     expect($response['errors'])->toHaveKeys(['filter.nope', 'filter.status:regex', 'sort.body']);
 });
-
-// ---------------------------------------------------------------------------
-// paginate[] boundaries
-// ---------------------------------------------------------------------------
 
 it('accepts per_page at the boundaries (1 and 100)', function () {
     $this->getJson('/redline/api/report?paginate[per_page]=1', $this->devHeaders)->assertStatus(200);
@@ -107,12 +97,9 @@ it('rejects an unknown paginate option', function () {
     $this->getJson('/redline/api/report?paginate[bogus]=1', $this->devHeaders)->assertStatus(422);
 });
 
-// ---------------------------------------------------------------------------
-// use() narrowing - an excluded-but-present group 422s, it is never silently
-// dropped (show() only accepts INCLUDE; filter[]/sort[]/paginate[] on it are
-// all rejections, not no-ops).
-// ---------------------------------------------------------------------------
-
+// An excluded-but-present group 422s, it is never silently dropped: show() only
+// accepts INCLUDE, so filter[]/sort[]/paginate[] on it are rejections, not
+// no-ops.
 it('rejects filter[] sent to show(), which only accepts include[]', function () {
     $user = app(User::class)->firstOrCreate(['email' => 'parse-test@example.com'], ['name' => 'P', 'role' => 'reporter']);
     $report = app(Report::class)->create([

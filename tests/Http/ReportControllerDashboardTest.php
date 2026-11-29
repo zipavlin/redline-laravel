@@ -3,17 +3,12 @@
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
-use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
 
 beforeEach(function () {
     ensureRedlineDirectories();
     $this->devHeaders = authHeaders('developer');
 });
-
-// ---------------------------------------------------------------------------
-// Helper - create a report attributed to a specific user.
-// ---------------------------------------------------------------------------
 
 function dashboardReport(string $userId, array $overrides = []): Report
 {
@@ -30,10 +25,6 @@ function dashboardReport(string $userId, array $overrides = []): Report
 const DASHBOARD_INCLUDE = 'include[]=title&include[]=url&include[]=location'
     .'&include[]=comments:count&include[]=screenshot:exists&include[]=video:exists'
     .'&include[author]=id,name';
-
-// ---------------------------------------------------------------------------
-// Dashboard index
-// ---------------------------------------------------------------------------
 
 it('returns the paginated {data, meta} envelope with the dashboard row shape', function () {
     $user = makeUser('reporter');
@@ -173,10 +164,6 @@ it('combines screenshot:exists and video:exists as AND, not OR - has_media is go
     expect($both)->toHaveCount(1)
         ->and($both[0]['id'])->toBe($withBoth->id);
 });
-
-// ---------------------------------------------------------------------------
-// Aggregate (replaces the old /report/overview)
-// ---------------------------------------------------------------------------
 
 it('keeps counts stable across status tabs when filter[status] is omitted from the aggregate call', function () {
     $user = makeUser('reporter');

@@ -17,10 +17,8 @@ use Zipavlin\Redline\Mcp\Concerns\CanBuildQueryRequests;
 use Zipavlin\Redline\Mcp\Concerns\HasCaller;
 
 /**
- * `report_list` - the MCP contract's compact triage list. Driven by the SAME
- * query grammar the HTTP collection endpoint runs (unknown filter keys and
- * invalid enum values surface the grammar's actionable errors), with the rows
- * always compacted to the contract's triage shape, body excluded.
+ * `report_list` - the contract's compact triage list, driven by the same query
+ * grammar as HTTP, with bodies always excluded.
  */
 #[IsReadOnly]
 class ReportListTool extends Tool
@@ -31,9 +29,8 @@ class ReportListTool extends Tool
     public function __construct(private readonly ReportActions $actions) {}
 
     /**
-     * The contract's triage projection: base row (id, status, created_at,
-     * priority, due_at) plus the compact derived snippets. `body` is
-     * deliberately excluded - bodies can be long HTML; report_get carries them.
+     * The contract's triage projection; `body` is excluded deliberately - bodies can be
+     * long HTML, and report_get carries them.
      */
     private const TRIAGE_INCLUDES = [
         'title',
@@ -88,9 +85,6 @@ class ReportListTool extends Tool
 
     public function handle(Request $mcp, HttpRequest $incoming): Response
     {
-        // The grammar reads the user through the synthetic request's resolver;
-        // arriving here without one (the middleware chain guarantees it on the
-        // wire) must fail loudly instead of silently matching zero rows.
         $user = $this->caller($incoming);
 
         if ($user === null) {
@@ -98,11 +92,6 @@ class ReportListTool extends Tool
         }
 
         try {
-            // The same grammar-driven listing the HTTP GET /report endpoint
-            // runs, by way of the shared ReportActions::list - one read path
-            // for both surfaces. Grammar validation errors surface the HTTP
-            // API's actionable text; the shared LIST gate raises
-            // ForbiddenAction, which must become a tool error, never a 500.
             $listing = $this->actions->list($this->queryRequest($this->listQuery($mcp), $user));
         } catch (ForbiddenAction $exception) {
             return Response::error($exception->getMessage());
@@ -114,9 +103,8 @@ class ReportListTool extends Tool
     }
 
     /**
-     * Translate the tool inputs into the grammar's wire shape. `url`,
-     * `location` and `search` contains-match; the closed enums keep equality;
-     * `mine` only enters when truthy (asked not to scope = no filter).
+     * Translate the tool inputs into the grammar's wire shape; `mine` only enters
+     * when truthy, so an absent scope adds no filter.
      *
      * @return array<string, mixed>
      */
@@ -156,8 +144,8 @@ class ReportListTool extends Tool
     }
 
     /**
-     * A single `sort` input string ("<target>:asc|desc") becomes the grammar's
-     * sort[] map; the grammar itself 422s unknown or non-sortable targets.
+     * A single `<target>:asc|desc` input becomes the grammar's sort[] map; the grammar
+     * itself rejects unknown targets.
      *
      * @return array<string, string>
      */

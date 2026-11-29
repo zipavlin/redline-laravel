@@ -2,10 +2,6 @@
 
 use Zipavlin\Redline\Enums\Feature;
 
-// ---------------------------------------------------------------------------
-// Feature::enabled() - the single source of truth for "which features are on"
-// ---------------------------------------------------------------------------
-
 it('returns no features when none are configured', function () {
     config(['redline.features' => []]);
 

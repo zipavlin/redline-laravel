@@ -9,57 +9,30 @@ use Zipavlin\Redline\Enums\QueryOperator;
 use Zipavlin\Redline\Models\User;
 
 /**
- * One include[] target in a resource's {@see QuerySchema} - a plain
- * attribute (`title`), a relation (`author`, `comments`), or a relation
- * reached with a projection operator (`comments:count`, `screenshot:exists`).
+ * One include[] target in a resource's {@see QuerySchema} - a plain attribute, a relation,
+ * or a relation with a projection operator (`comments:count`, `screenshot:exists`).
  *
- * Two independent things a relation include needs, both to avoid silent
- * wrong data rather than for elegance:
- *   - $needs   accessor dependencies. E.g. `author`'s `initials` reads
- *              User::$name - request `include[author]=initials` without
- *              `name` selected and the accessor 500s on an empty string.
- *   - $ownerKey/auto-derived join key: a trimmed select that omits the
- *              relation's own join column makes Eloquent's relation loader
- *              silently null out every row (200 OK, no error) - see
- *              ResourceQuery::joinKeyFor().
+ * $needs carries accessor dependencies (requesting `author`'s `initials` without `name`
+ * 500s), and the join key is always injected because a trimmed select that omits it
+ * silently nulls every row - see ResourceQuery::joinKeyFor().
  */
 final class IncludeField
 {
     /**
-     * @param  string|null  $column  plain model attribute to read (covers real columns and
-     *                               computed accessors alike - Eloquent's __get handles both) -
-     *                               used for the bare/no-relation form.
-     * @param  string|null  $relation  Eloquent relation method name, when this include exposes a
-     *                                 related model or collection.
-     * @param  array<int, QueryOperator>  $operators  non-bare forms allowed on this target - QueryOperator::COUNT
-     *                                                and/or QueryOperator::EXISTS. Empty means bare-only.
-     * @param  array<int, string>  $attributes  allowed field-list entries for a relation include (e.g.
-     *                                          ['id','name','initials']). Empty (with $relation set and no
-     *                                          $resolver) means "no field-list support" - load/serialize the
-     *                                          whole related model via $eagerLoad.
-     * @param  array<int, string>  $default  attributes returned when the caller sends the bare form with no
-     *                                       field list (`include[author]` rather than `include[author]=id,name`).
-     *                                       Falls back to $attributes (the full set) when empty.
-     * @param  array<string, array<int, string>>  $needs  extra columns each attribute requires selected on the
-     *                                                    related model beyond itself (accessor dependencies).
+     * @param  string|null  $column  plain model attribute to read for the bare form (columns and accessors alike).
+     * @param  string|null  $relation  Eloquent relation method name, when this include exposes a related model.
+     * @param  array<int, QueryOperator>  $operators  non-bare forms allowed - COUNT and/or EXISTS; empty means bare-only.
+     * @param  array<int, string>  $attributes  allowed field-list entries; empty means no field-list support
+     *                                          (load the whole related model via $eagerLoad).
+     * @param  array<int, string>  $default  attributes returned for the bare form; falls back to $attributes.
+     * @param  array<string, array<int, string>>  $needs  extra columns each attribute requires (accessor dependencies).
      * @param  string|null  $ownerKey  override the auto-derived join key (see ResourceQuery::joinKeyFor()).
-     * @param  array<int, string>|null  $eagerLoad  verbatim with()-spec entries for this field, bypassing generic
-     *                                              attribute-list derivation - for relations that need a nested
-     *                                              eager load (e.g. `comments.user:id,name`) the generic path can't express.
-     * @param  (\Closure(?User): bool)|null  $gate  whether this include is available to the current user.
-     *                                              Silently omitted (not an error) when false - e.g. `system`
-     *                                              for non-developers.
-     * @param  (\Closure(Model, array, ?User): mixed)|null  $resolver  custom value computation for the bare form,
-     *                                                                 overriding the generic column/relation read -
-     *                                                                 ($model, $attributes, $user): mixed, where the
-     *                                                                 third argument is the authenticated viewer
-     *                                                                 (null when unauthenticated). Non-bare forms
-     *                                                                 (:count/:exists) are always handled generically,
-     *                                                                 even when a resolver is set.
-     * @param  bool  $gateErrors  when true, a denied $gate is a parse error (422) rather than a silent omission.
-     *                            Use for fields whose silent absence would be ambiguous/misleading (e.g. `email`,
-     *                            where a reporter must be told they may not ask); leave false for fields whose
-     *                            omission is the intended behaviour (e.g. `system` for non-developers).
+     * @param  array<int, string>|null  $eagerLoad  verbatim with()-spec entries, bypassing generic derivation.
+     * @param  (\Closure(?User): bool)|null  $gate  whether this include is available; false silently omits it.
+     * @param  (\Closure(Model, array, ?User): mixed)|null  $resolver  custom value for the bare form; count/exists
+     *                                                                 stay generic even when a resolver is set.
+     * @param  bool  $gateErrors  when true a denied $gate is a 422 rather than a silent omission - for fields whose
+     *                            absence would mislead, like `email`.
      */
     public function __construct(
         public readonly ?string $column = null,
@@ -93,12 +66,7 @@ final class IncludeField
         return $this->default !== [] ? $this->default : $this->attributes;
     }
 
-    /**
-     * Compute the serialized value for one row. $operator is null for the
-     * bare form, 'count'/'exists' for the projection forms (read off the
-     * dynamic `{relation}_count`/`{relation}_exists` attribute Eloquent
-     * attaches via withCount()/withExists()).
-     */
+    /** Compute one row's value; the projection forms read the dynamic `{relation}_count`/`{relation}_exists`. */
     public function value(Model $model, ?string $operator, array $requested, ?User $user = null): mixed
     {
         if ($operator === 'count') {

@@ -6,10 +6,7 @@ use Illuminate\Http\Request;
 use Zipavlin\Redline\Contracts\Listable;
 
 /**
- * Default guard: active only on the staging environment.
- *
- * Both conditions must be met:
- *   - APP_ENV=staging
+ * Default guard: active only when APP_ENV=staging.
  */
 class EnvironmentGuardProvider extends GuardProvider implements Listable
 {

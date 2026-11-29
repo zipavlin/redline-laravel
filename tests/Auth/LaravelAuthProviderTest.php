@@ -47,10 +47,6 @@ function actAsHostUser(array $attributes = []): GenericUser
     return $user;
 }
 
-// ---------------------------------------------------------------------------
-// Login exchange
-// ---------------------------------------------------------------------------
-
 it('returns 403 when no host application user is logged in', function () {
     $result = laravelAuthProvider()->login([]);
 
@@ -108,10 +104,6 @@ it('returns the existing redline user untouched when the email matches', functio
         ->and(app(User::class)->where('email', 'dev@example.com')->count())->toBe(1);
 });
 
-// ---------------------------------------------------------------------------
-// Email join normalization (L-1)
-// ---------------------------------------------------------------------------
-
 it('matches a mixed-case stored redline email against a lowercase host email', function () {
     $id = insertLegacyUser('Mixed Case', 'Foo@Example.com', 'developer');
 
@@ -166,10 +158,6 @@ it('fails closed with 403 for a whitespace-only host email', function () {
 
     expect($result)->toBe(['error' => 'Host user has no email address.', 'code' => 403]);
 });
-
-// ---------------------------------------------------------------------------
-// Provider contract
-// ---------------------------------------------------------------------------
 
 it('reports the session login mode', function () {
     expect(laravelAuthProvider()->loginMode())->toBe('session');

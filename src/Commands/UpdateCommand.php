@@ -71,8 +71,7 @@ class UpdateCommand extends Command
     }
 
     /**
-     * Verify install already happened. An update never creates the database or
-     * its directories - that is redline:install's job.
+     * An update never creates the database or its directories - that is redline:install's job.
      */
     private function ensureInstalled(): bool
     {

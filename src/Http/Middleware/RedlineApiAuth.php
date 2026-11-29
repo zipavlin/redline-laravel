@@ -19,28 +19,16 @@ use Zipavlin\Redline\Support\Abilities;
 /**
  * Verifies Redline credentials on every protected API route.
  *
- * Two token shapes dispatch on the Authorization: Bearer header ONLY:
- *   - `rlm_...` long-lived MCP API tokens (hashed, redline_tokens table);
- *   - anything else is treated as a JWT.
- * The redline_token cookie stays a same-origin fallback for the JWT shape; the
- * query string is never accepted either way (it leaks into logs/Referer), and
- * an `rlm_` cookie value is explicitly rejected - API tokens are bearer-only.
+ * Two token shapes dispatch on the Authorization: Bearer header only: `rlm_`
+ * MCP API tokens, and anything else as a JWT. The redline_token cookie is a
+ * same-origin JWT fallback; an `rlm_` cookie value is rejected. The query
+ * string is never accepted either way (it leaks into logs/Referer).
  *
- * The JWT path verifies the HS256 signature, expiry, and per-user
- * token_version; the API-token path compares the stored hash and the user's
- * password epoch (a password change invalidates, a logout does not), refuses
- * revoked tokens and pending/guest users. Both resolve the authenticated user
- * for controllers via $request->user().
+ * The `mcp` feature check does NOT live here - it sits in the MCP route group
+ * (RedlineMcpEnabled) so it covers every shape laravel/mcp registers.
  *
- * Feature enforcement for the MCP endpoint is per-request and lives in
- * RedlineMcpEnabled, which sits in the MCP route GROUP beside the guard so the
- * check covers every shape laravel/mcp registers (the POST server route AND the
- * vendor's 405 GET/DELETE): a route cache compiled while `mcp` was on still
- * reports a plain 404 on a host where the feature is now off.
- *
- * On success the request attribute `redline_auth_source` is set to 'bearer' or
- * 'cookie' so downstream middleware (RedlineCsrf) can enforce double-submit
- * CSRF on cookie-authenticated state-changing requests.
+ * On success `redline_auth_source` is 'bearer' or 'cookie' so RedlineCsrf can
+ * enforce double-submit CSRF on cookie-authenticated state-changing requests.
  */
 class RedlineApiAuth
 {
@@ -96,9 +84,7 @@ class RedlineApiAuth
     }
 
     /**
-     * Shape dispatch: an `rlm_` value from the Bearer header is an MCP API
-     * token; everything else follows the JWT logic byte-for-byte compatible
-     * (JWTs start `eyJ`). A cookie can never carry an API token.
+     * Dispatch on the shape: only a Bearer `rlm_` value is an MCP API token.
      */
     private function authenticate(Request $request, string $token, string $source, Closure $next): Response
     {
@@ -116,9 +102,6 @@ class RedlineApiAuth
         return $this->authenticateJwt($request, $token, $source, $next);
     }
 
-    /**
-     * The JWT path, preserved as it was before API-token dispatch existed.
-     */
     private function authenticateJwt(Request $request, string $token, string $source, Closure $next): Response
     {
         $payload = $this->verifyToken($token);
@@ -156,11 +139,8 @@ class RedlineApiAuth
     }
 
     /**
-     * The `rlm_` API-token path: hash-lookup, then refuse missing/revoked
-     * rows, a password epoch that no longer matches the snapshot taken at
-     * creation, pending accounts, and guest accounts. On success
-     * the user resolver is set, `redline_auth_source` is 'bearer', and the
-     * token's last-used fields are recorded.
+     * Hash-lookup, then refuse revoked tokens, a stale password epoch, pending
+     * users and guests.
      */
     private function authenticateApiToken(Request $request, string $plaintext, Closure $next): Response
     {
@@ -197,9 +177,8 @@ class RedlineApiAuth
     }
 
     /**
-     * Extract the token and report where it came from. Bearer precedence is
-     * kept so older cached widget bundles that still send an Authorization
-     * header keep working; the cookie is the same-origin fallback.
+     * Bearer precedence keeps older cached widget bundles that still send the
+     * header working; the cookie is the same-origin fallback.
      *
      * @return array{0: ?string, 1: string}
      */

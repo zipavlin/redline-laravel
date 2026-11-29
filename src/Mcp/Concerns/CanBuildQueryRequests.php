@@ -9,30 +9,19 @@ use Zipavlin\Redline\Models\User;
 /**
  * Synthetic HTTP requests for the MCP read tools.
  *
- * The tools drive `ResourceQuery` - which reads the caller for the
- * `filter[mine]` resolver and for developer-gated includes (`system`). A
- * synthetic request MUST therefore carry the authenticated caller's user
- * resolver, every time: without it `filter[mine]` silently returns zero rows
- * and developer gates degrade to reporter payloads - the exact silent-bug
- * shape this concern exists to make impossible.
+ * MUST carry the caller's user resolver every time: without it `filter[mine]`
+ * silently returns zero rows and developer gates degrade to reporter payloads.
  */
 trait CanBuildQueryRequests
 {
     /** Hard cap on `per_page` for every MCP collection tool (MCP contract). */
     protected const MCP_MAX_PER_PAGE = 50;
 
-    /**
-     * `per_page` used when the caller sends none. The MCP contract's
-     * collection envelope always carries per_page/current_page/last_page, so
-     * the collection tools never page without bounds.
-     */
+    /** `per_page` when the caller sends none; the collection envelope always carries it. */
     protected const MCP_DEFAULT_PER_PAGE = 50;
 
     /**
-     * Build the query request for one grammar-driven tool call.
-     *
-     * @param  array<string, mixed>  $query  the shape HTTP requests carry:
-     *                                       filter[], include[], sort[], paginate[]
+     * @param  array<string, mixed>  $query  filter[], include[], sort[], paginate[]
      */
     protected function queryRequest(array $query, ?User $user): Request
     {
@@ -43,13 +32,9 @@ trait CanBuildQueryRequests
     }
 
     /**
-     * The caller's per_page/page inputs as the grammar's paginate[] pair.
-     * A numeric per_page is clamped to the MCP cap; anything non-numeric is
-     * passed through untouched, so the grammar surfaces its own actionable
-     * validation error instead of a silently substituted default.
-     *
-     * Only for tools whose pagination runs through the grammar - see
-     * paginationBounds() for the direct-paginator tools.
+     * A numeric per_page is clamped to the cap; non-numeric passes through untouched
+     * so the grammar reports its own error instead of a silently substituted default.
+     * Only for tools whose pagination runs through the grammar.
      *
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
@@ -72,11 +57,7 @@ trait CanBuildQueryRequests
     }
 
     /**
-     * Validate + bound the per_page/page pair for tools that page Eloquent
-     * directly (report_list goes through the grammar's own paginate[]
-     * validation instead). Rules mirror the grammar: per_page within 1..cap,
-     * page 1 or greater, and an omitted per_page is the MCP default - never
-     * unbounded.
+     * Rules mirror the grammar; an omitted per_page is the cap default, never unbounded.
      *
      * @param  array<string, mixed>  $arguments
      * @return array{0: int, 1: int} [perPage, page]

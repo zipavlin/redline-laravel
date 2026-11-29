@@ -39,11 +39,10 @@ class InertGuardProvider extends GuardProvider
 }
 
 /**
- * Serialize + compile byte-for-byte the way RouteCacheCommand's
- * buildRouteCacheFile() does, write the true cache file, and load it back
- * exactly as a cached boot does (require -> setCompiledRoutes). The caller
- * owns the cleanup (@unlink the cache path in a finally) - it is the real
- * cache path and would otherwise poison every later boot in the process.
+ * Serialize and compile the route collection the way RouteCacheCommand does,
+ * then load the cache back exactly as a cached boot does. The caller owns the
+ * cleanup (unlink the cache path in a finally) - it is the real cache path and
+ * would otherwise poison every later boot in the process.
  */
 function loadCompiledRouteCacheInTest(): void
 {
@@ -64,13 +63,10 @@ function loadCompiledRouteCacheInTest(): void
 }
 
 /**
- * Post a VALID MCP initialize request carrying a valid rlm_ bearer - a shape
- * that was answered 200 before RedlineActive wrapped the route - and prove
- * the 404 is the guard's, emitted ahead of authentication and both rate
- * limiters: no limiter side effect is ever made (spy sees no
- * tooManyAttempts/hit), and RedlineApiAuth never runs (an invalid rlm_
- * signature, which auth would have answered 403 with the unauthenticated
- * marker, stays a bare 404).
+ * Post a valid MCP initialize request with a valid rlm_ bearer - a shape that
+ * answered 200 before RedlineActive wrapped the route - and prove the 404 is
+ * the guard's, emitted ahead of authentication and both rate limiters: no
+ * limiter side effect is made and RedlineApiAuth never runs.
  */
 function expectMcpGuardInactivity(TestCase $test): void
 {

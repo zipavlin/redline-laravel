@@ -17,9 +17,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
 
 /**
- * Milestone 1 read-tool matrix, driven through each tool's public handle()
- * (the exact method the MCP invoker resolves when wired). The wire is checked
- * separately in McpToolsWireTest.
+ * Read-tool matrix, driven through each tool's handle() - the method the MCP
+ * invoker resolves; the wire itself is checked in McpToolsWireTest.
  */
 it('list rows are compact and never carry the body', function () {
     $user = makeMcpCallerUser('developer');

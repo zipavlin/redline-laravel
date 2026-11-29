@@ -9,14 +9,7 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a report, optionally with an explicit deadline, owned by a shared
- * developer (owner identity is irrelevant for developer/admin callers).
- */
+/** Create a report, optionally with an explicit deadline, owned by a shared developer (owner identity is irrelevant for developer/admin callers). */
 function createReportForDueAt(?string $dueAt = null, ?string $userId = null): string
 {
     if ($userId === null) {
@@ -53,10 +46,6 @@ function reporterOwningDueAtReport(?string $dueAt = null): array
 
     return [$id, ['Authorization' => 'Bearer '.makeAuthToken($user)]];
 }
-
-// ---------------------------------------------------------------------------
-// Setting the deadline
-// ---------------------------------------------------------------------------
 
 it('lets a developer set a due date', function () {
     $this->travelTo(Carbon::parse('2026-10-05T12:00:00Z'));
@@ -95,10 +84,6 @@ it('returns the fresh row without disturbing other fields', function () {
 
 // The due_at response's system projection is swept by ReportSystemProjectionTest.
 
-// ---------------------------------------------------------------------------
-// Clearing the deadline
-// ---------------------------------------------------------------------------
-
 it('clears the due date with an explicit null', function () {
     $id = createReportForDueAt('2026-10-07T09:00:00Z');
 
@@ -109,10 +94,6 @@ it('clears the due date with an explicit null', function () {
     expect($body['due_at'])->toBeNull()
         ->and(app(Report::class)->find($id)->due_at)->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Authorization
-// ---------------------------------------------------------------------------
 
 it('forbids a reporter from setting a due date on a report they do not own', function () {
     $id = createReportForDueAt(); // owned by dev@example.com
@@ -131,10 +112,6 @@ it('forbids a guest from setting a due date even on its own report', function ()
 
     expect(app(Report::class)->find($id)->due_at)->toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Validation / not found
-// ---------------------------------------------------------------------------
 
 it('returns 422 when due_at is absent', function () {
     $id = createReportForDueAt();
@@ -156,10 +133,6 @@ it('returns 404 when the report ID does not exist', function () {
     $this->patchJson('/redline/api/report/NONEXISTENT_ID/due_at', ['due_at' => '2026-10-07T09:00:00Z'], authHeaders('developer'))
         ->assertStatus(404);
 });
-
-// ---------------------------------------------------------------------------
-// Create: optional due_at, normalized to UTC
-// ---------------------------------------------------------------------------
 
 it('leaves due_at null when a report is created without one', function () {
     $body = $this->postJson('/redline/api/report', makeReportData(), authHeaders('reporter'))

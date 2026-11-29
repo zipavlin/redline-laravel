@@ -10,28 +10,16 @@ use Zipavlin\Redline\Rules\UniqueUserEmailRule;
 
 /**
  * Controls how users are admitted to Redline.
- *
- * The base class provides sensible defaults for all methods so that
- * simple providers only need to implement canRegister() and register().
- * More complex providers can override rules(), validate(), login(),
- * verify(), etc. as needed.
  */
 abstract class AuthProvider
 {
-    // ── Registration ──────────────────────────────────────────────────────────
-
-    /**
-     * Whether self-registration is open at all.
-     * Return false for ClosedAuthProvider, CloudAuthProvider.
-     */
     public function canRegister(): bool
     {
         return true;
     }
 
     /**
-     * All validation rules for the registration form, including base fields.
-     * Providers extend via array_merge(parent::rules(), [...]) to add their own.
+     * All registration validation rules, base fields included.
      */
     public function rules(): array
     {
@@ -46,10 +34,7 @@ abstract class AuthProvider
     }
 
     /**
-     * Validate registration credentials.
-     * Returns an errors array (empty = valid).
-     * Default implementation runs rules() through Laravel Validator.
-     * Override for complex logic (PIN-to-role resolution, domain checks, etc.).
+     * Validate registration credentials; returns an errors array, empty when valid.
      */
     public function validate(array $data): array
     {
@@ -59,7 +44,7 @@ abstract class AuthProvider
     }
 
     /**
-     * Create a new user record. Called only after validate() passes.
+     * Create a new user record once validate() passes.
      * Implementations must hash the password before storing.
      *
      * @throws \RuntimeException on failure
@@ -67,45 +52,28 @@ abstract class AuthProvider
     abstract public function register(array $data): User;
 
     /**
-     * Post-registration side effects - send emails, notify admins, etc.
-     * Called after register() succeeds.
+     * Run post-registration side effects, such as notification emails.
      */
     public function afterRegister(User $user): void {}
 
-    /**
-     * Whether newly registered users must be approved by an admin before they
-     * can log in. Providers that create pending accounts return true.
-     */
     public function requiresApproval(): bool
     {
         return false;
     }
 
-    /**
-     * Whether this provider verifies users by emailing a link (so registration
-     * strictly needs a configured mailer). Only DomainAuthProvider does.
-     */
     public function requiresEmailVerification(): bool
     {
         return false;
     }
 
     /**
-     * Message shown when registration lands in a pending state. Providers with
-     * distinct flows (admin approval, email verification) override with copy
-     * that matches their flow.
+     * Message shown when registration lands in a pending state.
      */
     public function pendingMessage(): string
     {
         return 'Account created - pending approval or email verification.';
     }
 
-    // ── Login ─────────────────────────────────────────────────────────────────
-
-    /**
-     * Whether login is available via this provider.
-     * Return false for CloudAuthProvider (login handled externally).
-     */
     public function canLogin(): bool
     {
         return true;
@@ -171,10 +139,8 @@ abstract class AuthProvider
     /**
      * Resolve the role a self-registering user receives.
      *
-     * Security default: no public registration can mint an admin - admins are
-     * created via the console (`redline:user`) or the dashboard. Set
-     * REDLINE_AUTH_ALLOW_SELF_ADMIN=true only on trusted networks to restore the
-     * "first developer/admin bootstraps the admin account" convenience.
+     * No public registration can mint an admin; admins come from the console
+     * (`redline:user`) or the dashboard unless REDLINE_AUTH_ALLOW_SELF_ADMIN is set.
      */
     protected function resolveRole(Role $role): Role
     {
@@ -192,12 +158,9 @@ abstract class AuthProvider
         return $role === Role::ADMIN ? Role::REPORTER : $role;
     }
 
-    // ── Verification (optional multi-step flows) ───────────────────────────────
-
     /**
      * Handle token-based verification (e.g. email click).
      * Returns ['user' => [...]] on success, ['error' => '...'] on failure.
-     * Default: no-op (providers that need verification must override).
      */
     public function verify(array $data): array
     {
@@ -205,12 +168,9 @@ abstract class AuthProvider
     }
 
     /**
-     * Post-verification side effects - send welcome emails, log events, etc.
-     * Called after verify() returns a user successfully.
+     * Run post-verification side effects, such as welcome emails.
      */
     public function afterVerify(User $user): void {}
-
-    // ── Widget configuration ───────────────────────────────────────────────────
 
     /**
      * Provider-specific extra fields the widget should render
@@ -226,8 +186,7 @@ abstract class AuthProvider
     }
 
     /**
-     * Whether the widget should show the role radio buttons.
-     * Return false when the provider determines role itself (e.g. PinAuthProvider).
+     * Whether the widget shows the role radio buttons.
      */
     public function canSelectRole(): bool
     {

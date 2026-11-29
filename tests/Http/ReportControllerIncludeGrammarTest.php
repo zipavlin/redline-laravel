@@ -28,10 +28,6 @@ function includeGrammarReport(array $overrides = []): array
     return ['id' => $report->id, 'user' => $user];
 }
 
-// ---------------------------------------------------------------------------
-// Owner-key / needs auto-injection (silent-null and 500 regressions)
-// ---------------------------------------------------------------------------
-
 it('include[author]=name still returns a non-null author - the owner key is auto-selected', function () {
     $report = includeGrammarReport();
 
@@ -74,10 +70,6 @@ it('rejects include[author]=initials with 422 - initials are no longer generated
     $this->getJson("/redline/api/report/{$report['id']}?include[author]=initials", $this->devHeaders)
         ->assertStatus(422);
 });
-
-// ---------------------------------------------------------------------------
-// Wire-shape parsing edge cases
-// ---------------------------------------------------------------------------
 
 it('mixes list-form and map-form include[] in one request', function () {
     $report = includeGrammarReport();
@@ -132,10 +124,6 @@ it('rejects the same target sent both bare and with a field list', function () {
     $this->getJson("/redline/api/report/{$report['id']}?include[]=author&include[author]=id,name", $this->devHeaders)
         ->assertStatus(422);
 });
-
-// ---------------------------------------------------------------------------
-// Attribute allowlist - not $hidden-derived, an explicit surface
-// ---------------------------------------------------------------------------
 
 it('rejects include[author]=password with 422 - password is not a declared attribute', function () {
     $report = includeGrammarReport();

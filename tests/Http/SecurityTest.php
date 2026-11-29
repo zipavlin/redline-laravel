@@ -12,10 +12,6 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// the email-verify link must be a valid signed URL
-// ---------------------------------------------------------------------------
-
 it('rejects the verify endpoint without a valid signature (422 JSON for API clients)', function () {
     $this->app->singleton(AuthProvider::class, DomainAuthProvider::class);
     config(['redline.auth.domains' => 'example.com']);
@@ -77,10 +73,6 @@ it('shows the invalid-link HTML page to a browser without a signature', function
         ->assertSee('Invalid or expired verification link.')
         ->assertSee('http://localhost/redline');
 });
-
-// ---------------------------------------------------------------------------
-// stored XSS: rich-text bodies are sanitized server-side on write
-// ---------------------------------------------------------------------------
 
 it('strips scripts and event handlers from report bodies', function () {
     $body = $this->postJson('/redline/api/report', makeReportData([
@@ -168,10 +160,6 @@ it('strips forged attributes from a highlight blockquote', function () {
         ->not->toContain('data-selector');
 });
 
-// ---------------------------------------------------------------------------
-// auth endpoints are rate-limited
-// ---------------------------------------------------------------------------
-
 it('throttles repeated login attempts with 429', function () {
     $last = null;
     for ($i = 0; $i < 12; $i++) {
@@ -182,10 +170,6 @@ it('throttles repeated login attempts with 429', function () {
 
     $last->assertStatus(429);
 });
-
-// ---------------------------------------------------------------------------
-// token revocation via token_version
-// ---------------------------------------------------------------------------
 
 it('rejects a token after the user logs out', function () {
     $user = makeUser('developer');
@@ -208,10 +192,6 @@ it('rejects a token after an admin resets the password', function () {
     $this->getJson('/redline/api/auth/me', $victimHeaders)->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated']);
 });
-
-// ---------------------------------------------------------------------------
-// a pending account is rejected at the middleware, not per-endpoint
-// ---------------------------------------------------------------------------
 
 it('rejects a pending admin token on every protected endpoint', function () {
     $pendingAdmin = app(User::class)->create([
@@ -268,10 +248,6 @@ it('keeps token_version when pending is written to an already-pending user', fun
     expect((int) app(User::class)->find($pending->id)->token_version)->toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// the ?token= query fallback is not accepted
-// ---------------------------------------------------------------------------
-
 it('ignores a token supplied via the query string', function () {
     $token = makeAuthToken(makeUser('developer'));
 
@@ -280,10 +256,6 @@ it('ignores a token supplied via the query string', function () {
     $this->getJson('/redline/api/auth/me?token='.$token)->assertStatus(200)
         ->assertJson(['user' => null]);
 });
-
-// ---------------------------------------------------------------------------
-// refresh reads `remember` from the verified payload only
-// ---------------------------------------------------------------------------
 
 it('refresh does not extend token lifetime from an unverified claim', function () {
     $headers = ['Authorization' => 'Bearer '.makeAuthToken(makeUser('developer'))];
@@ -305,20 +277,12 @@ it('refresh does not extend token lifetime from an unverified claim', function (
         ->and($payload['exp'] - $payload['iat'])->toBeLessThanOrEqual(3600);
 });
 
-// ---------------------------------------------------------------------------
-// the last remaining admin cannot be removed
-// ---------------------------------------------------------------------------
-
 it('refuses to delete the last remaining admin', function () {
     $admin = makeUser('admin');
     $headers = ['Authorization' => 'Bearer '.makeAuthToken($admin)];
 
     $this->deleteJson("/redline/api/user/{$admin['id']}", [], $headers)->assertStatus(422);
 });
-
-// ---------------------------------------------------------------------------
-// media paths/ids are server-generated (no client-controlled traversal)
-// ---------------------------------------------------------------------------
 
 it('ignores client-supplied id/path when storing a screenshot', function () {
     $headers = authHeaders('developer');

@@ -13,9 +13,8 @@ use Zipavlin\Redline\Mcp\Concerns\CanMapActionErrors;
 use Zipavlin\Redline\Mcp\Concerns\CanResolveReport;
 
 /**
- * `comment_create` - append a comment to a report through the shared Actions
- * layer, mirroring the HTTP POST gate exactly (comments feature, CREATE role
- * gate, body validation).
+ * `comment_create` - appends a comment through the shared Actions layer, under
+ * the same gates as HTTP POST.
  */
 class CommentCreateTool extends Tool
 {

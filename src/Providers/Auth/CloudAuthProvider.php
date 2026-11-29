@@ -5,12 +5,8 @@ namespace Zipavlin\Redline\Providers\Auth;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Cloud auth - all authentication and user management is handled by the
- * remote Redline cloud service. JWTs are issued by the cloud and verified
- * locally using the cloud's public key / shared secret.
- *
- * This provider is used exclusively with CloudStorageProvider.
- * Neither self-registration nor local login apply.
+ * Cloud auth: authentication and user management are handled by the remote
+ * Redline cloud service, so neither self-registration nor local login applies.
  */
 class CloudAuthProvider extends AuthProvider
 {

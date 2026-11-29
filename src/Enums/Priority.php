@@ -3,10 +3,8 @@
 namespace Zipavlin\Redline\Enums;
 
 /**
- * A report's urgency. Unlike {@see Status} this is not a lifecycle: any value
- * is settable at any time, so there is deliberately no transition graph.
- *
  * Declaration order is the ascending severity order used by `sort[priority]`.
+ * Deliberately no transition graph: any value is settable at any time.
  */
 enum Priority: string
 {
@@ -16,8 +14,6 @@ enum Priority: string
     case CRITICAL = 'critical';
 
     /**
-     * All backing values, e.g. for validation.
-     *
      * @return string[]
      */
     public static function values(): array

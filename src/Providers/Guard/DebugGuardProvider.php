@@ -6,10 +6,7 @@ use Illuminate\Http\Request;
 use Zipavlin\Redline\Contracts\Listable;
 
 /**
- * Default guard: active only where debug enabled.
- *
- * Condition must be met:
- *   - APP_DEBUG=true
+ * Active only where debug is enabled (APP_DEBUG=true).
  */
 class DebugGuardProvider extends GuardProvider implements Listable
 {

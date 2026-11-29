@@ -11,17 +11,9 @@ beforeEach(function () {
     $this->provider = new StorageProvider;
 });
 
-// ---------------------------------------------------------------------------
-// apiUrl()
-// ---------------------------------------------------------------------------
-
 it('apiUrl() returns a URL ending with /redline/api', function () {
     expect($this->provider->apiUrl())->toEndWith('/redline/api');
 });
-
-// ---------------------------------------------------------------------------
-// boot() - missing database file
-// ---------------------------------------------------------------------------
 
 it('boot() throws a friendly RuntimeException when the database file is missing', function () {
     config(['database.connections.redline' => [
@@ -33,10 +25,6 @@ it('boot() throws a friendly RuntimeException when the database file is missing'
     expect(fn () => $this->provider->boot())
         ->toThrow(RuntimeException::class, 'Run `php artisan redline:install`');
 });
-
-// ---------------------------------------------------------------------------
-// boot() - migration drift
-// ---------------------------------------------------------------------------
 
 it('boot() does not check for per-migration drift', function () {
     $database = sys_get_temp_dir().DIRECTORY_SEPARATOR.'redline-storage-'.uniqid().'.db';

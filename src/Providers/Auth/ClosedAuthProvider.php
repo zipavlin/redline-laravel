@@ -6,10 +6,8 @@ use Zipavlin\Redline\Contracts\Listable;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Closed registration - no self-registration allowed.
- *
- * All users must be created by an admin via the dashboard or
- * the `php artisan redline:user` command. Existing users can log in normally.
+ * Closed registration: admins create all users from the dashboard or
+ * `php artisan redline:user`; existing users log in normally.
  */
 class ClosedAuthProvider extends AuthProvider implements Listable
 {

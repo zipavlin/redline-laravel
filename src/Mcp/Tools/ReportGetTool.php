@@ -19,10 +19,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Abilities;
 
 /**
- * `report_get` - a full single-report read through the shared
- * `ReportActions::get()`, shaped like the HTTP GET /report payload but PURE:
- * the HTTP endpoint's new -> noticed auto-acknowledge for developers is
- * suppressed here; `mark_noticed` performs it explicitly.
+ * `report_get` - a full single-report read shaped like the HTTP payload, but pure: the
+ * auto-acknowledge is suppressed unless `mark_noticed` asks for it.
  */
 class ReportGetTool extends Tool
 {
@@ -34,9 +32,8 @@ class ReportGetTool extends Tool
     public function __construct(private readonly ReportActions $actions) {}
 
     /**
-     * The full projection minus `author`, which is appended per call - the
-     * author's email joins only for developer tokens (system data is
-     * already developer-gated by the grammar, user_agent always stripped).
+     * The full projection minus `author`, which is appended per call because its email
+     * joins only for developer tokens.
      */
     private const FULL_INCLUDES = [
         'title',
@@ -106,16 +103,12 @@ class ReportGetTool extends Tool
             return $this->unauthenticatedResponse();
         }
 
-        // Both action calls map their failures to tool errors - a gate refusal
-        // or an invalid transition must never escape to the framework - and the
-        // trait applies the same ValidationException mapping the include[]
-        // grammar needs for its actionable 422 text.
+        // Both action calls map their failures to tool errors; a gate refusal or
+        // invalid transition must never escape to the framework.
         return $this->mapFailures(function () use ($user, $mcp, $report): Response {
             if (FilterField::truthy($mcp->get('mark_noticed'))) {
-                // The removed mark-noticed action's gate, unchanged at this call
-                // site: only developers acknowledge, and a report that is not
-                // new has nothing to acknowledge (a repeat call is a silent
-                // no-op, matching HTTP's show endpoint).
+                // Only developers acknowledge, and a repeat call on a non-new report
+                // is a silent no-op, matching HTTP's show endpoint.
                 if (! Abilities::isDeveloper($user)) {
                     return Response::error('Only developers may mark a report noticed.');
                 }
@@ -132,9 +125,8 @@ class ReportGetTool extends Tool
     }
 
     /**
-     * The include[] projection for one full read; the author's email joins the
-     * author snippet only when the caller is developer+ (MCP contract's
-     * per-role gate). The author slot sits after the textual fields.
+     * The include[] projection for one read; the author's email joins only for
+     * developer+ callers.
      *
      * @return array<string, mixed>
      */

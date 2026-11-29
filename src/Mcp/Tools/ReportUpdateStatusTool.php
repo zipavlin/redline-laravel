@@ -15,9 +15,9 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\SystemData;
 
 /**
- * `report_update_status` - move a report along the status lifecycle through
- * the shared Actions layer. A rejected transition answers with the caller's
- * role's allowed targets (MCP contract section 3), not a bare refusal.
+ * `report_update_status` - moves a report along the status lifecycle through
+ * the shared Actions layer; a rejected transition answers with the caller's
+ * role's allowed targets, not a bare refusal.
  */
 class ReportUpdateStatusTool extends Tool
 {
@@ -76,10 +76,8 @@ class ReportUpdateStatusTool extends Tool
         return $this->mapFailures(function () use ($user, $mcp, $report): Response {
             $fresh = $this->actions->updateStatus($report, $user, $mcp->get('status'));
 
-            // Same `system` projection as HTTP PATCH /report/{id}/status: the
-            // key appears only for a viewer, so the two surfaces cannot drift
-            // apart. The rest of the body differs by design: HTTP also carries
-            // members, MCP never has.
+            // Same `system` projection as HTTP PATCH so the two surfaces cannot drift;
+            // the rest differs by design - HTTP also carries members, MCP never has.
             $body = $fresh->toArray();
 
             if (Abilities::canViewSystem($user)) {

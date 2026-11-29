@@ -19,20 +19,13 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\CallerResolver;
 
 /**
- * User management (HTTP /user surface) - grammar-driven reads plus the
- * admin-only account lifecycle, verbatim from UserController. Only the list
- * is open to any authenticated role (PII stays behind explicit include[] and
- * the grammar's own per-role gates); every other operation asserts admin.
+ * User management: grammar-driven reads plus the admin-only account lifecycle.
  */
 class UserActions extends Action
 {
     /**
-     * Grammar-driven list (filter[]/include[]/sort[]/paginate[] - see
-     * User::querySchema()). Open to any authenticated non-guest caller
-     * (the widget member picker), while PII stays behind explicit include[]
-     * and the grammar's own per-role gates. Tab counts are fetched separately
-     * via this action's aggregate() so they honour search/role filters but
-     * NOT the status filter.
+     * Grammar-driven user list, open to any authenticated non-guest caller;
+     * PII stays behind include[] and the grammar's per-role gates.
      */
     public function list(Request $request): array
     {
@@ -61,8 +54,7 @@ class UserActions extends Action
     }
 
     /**
-     * A single user shaped by include[] - stats and last_active_at are
-     * include-gated (show-only). The base row is id/status/created_at.
+     * A single user shaped by include[]; stats and last_active_at are show-only includes.
      */
     public function show(Request $request, $user): array
     {
@@ -74,10 +66,8 @@ class UserActions extends Action
     }
 
     /**
-     * Create a user account (admin only). With a configured mailer the
-     * initial password is optional - omitting it emails a signed set-password
-     * invitation. Without mail the admin must set a password (host apps may
-     * have no mailer). Returns the mutation row plus the invitation outcome.
+     * Creates a user; the password is optional only when a mailer is configured,
+     * in which case a set-password invitation is emailed instead.
      */
     public function store(Request $request): array
     {
@@ -114,9 +104,8 @@ class UserActions extends Action
     }
 
     /**
-     * Update a user account (admin only). Moving a user back to pending
-     * revokes their access; approving a pending registration notifies them.
-     * Returns the mutation row.
+     * Updates a user; moving back to pending revokes access, approving a pending
+     * registration notifies the user.
      */
     public function update(Request $request, $user): array
     {
@@ -164,7 +153,7 @@ class UserActions extends Action
     }
 
     /**
-     * Delete a user account (admin only). The last admin can never leave.
+     * Deletes a user; the last admin can never be deleted.
      */
     public function destroy(Request $request, $user): void
     {
@@ -182,8 +171,7 @@ class UserActions extends Action
     }
 
     /**
-     * Approve a pending registration (admin only); the user is notified the
-     * moment their account is approved. Returns the mutation row.
+     * Approves a pending registration and notifies the user when it was pending.
      */
     public function approve(Request $request, $user): array
     {
@@ -203,8 +191,7 @@ class UserActions extends Action
     }
 
     /**
-     * Set a new password for the user (admin only) and invalidate their
-     * outstanding JWTs. Returns the ok envelope.
+     * Sets a new password and invalidates the user's outstanding JWTs.
      */
     public function resetPassword(Request $request, $user): array
     {
@@ -225,15 +212,9 @@ class UserActions extends Action
         return ['ok' => true];
     }
 
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
-
     /**
-     * The user-management gate: the map's user cells (view and manage are
-     * admin-only). A missing identity is defense-in-depth behind the
-     * middleware's own denial (contract v3: 403 + the error marker), a
-     * non-admin caller is the endpoint's own 403 vocabulary.
+     * The user-management gate: both user cells are admin-only; a missing identity
+     * is refused behind the middleware's own denial.
      */
     private function assertAdmin(Request $request, string $action = 'manage'): void
     {
@@ -261,13 +242,8 @@ class UserActions extends Action
     }
 
     /**
-     * Email a signed "set your password" link pointing at the dashboard reset
-     * page. Reuses the reset-password signed route so the SPA's existing reset
-     * flow works unchanged.
-     *
-     * Returns the send outcome so the API can tell the admin when an invitation
-     * could not be delivered. The user record is still created - a failed mail
-     * must never fail the request.
+     * Emails a signed "set your password" link at the dashboard reset page,
+     * reusing the reset-password signed route so the SPA's flow works unchanged.
      *
      * @return array{sent: bool, error: 'mail_not_configured'|'send_failed'|null}
      */
@@ -294,17 +270,13 @@ class UserActions extends Action
     }
 
     /**
-     * Best-effort notification that the user's registration was approved; the
-     * mail helper never throws, so a failed send cannot fail the request.
+     * Best-effort approval notice; the mail helper never throws.
      */
     private function notifyApproved(User $user): void
     {
         RedlineServiceProvider::mail($user->email, new RegistrationApprovedMail($user->name, app(StorageProvider::class)->dashboardUrl()));
     }
 
-    /**
-     * Minimal audit trail for admin user-management actions.
-     */
     private function audit(Request $request, string $action, string $targetId): void
     {
         logger()->info('redline.audit', [

@@ -7,21 +7,13 @@ use InvalidArgumentException;
 use Zipavlin\Redline\Models\Report;
 
 /**
- * Report addressing for the MCP tools (see the MCP contract's conventions):
- * a `report` input holds the report's UUID, a `url` input holds any link or
- * address whose trailing UUID is the report id - a bare page URL or a Redline
- * dashboard link (`?redline-report=<uuid>`) both resolve, because the LAST
- * UUID in the address is the report id.
- *
- * An unknown or unparseable address throws an actionable
- * InvalidArgumentException that names what was tried - never a silent empty
- * result. Tool `handle()` methods convert it to an error Response.
+ * Report addressing for the MCP tools: the last UUID in a `url` address is the report id,
+ * and an unknown or unparseable address throws an actionable InvalidArgumentException.
  */
 trait CanResolveReport
 {
     /**
-     * Resolve one report from the caller's `report`/`url` pair. Exactly one
-     * of the two must be supplied.
+     * Exactly one of `report` / `url` must be supplied.
      */
     protected function resolveReport(mixed $reportAddress, mixed $urlAddress): Report
     {
@@ -65,7 +57,7 @@ trait CanResolveReport
         return $report;
     }
 
-    /** A well-formed report id, or null naming [report]'s own failure mode. */
+    /** A well-formed report id, or null. */
     private static function reportIdFromId(mixed $address): ?string
     {
         if (! is_string($address) || ! Str::isUuid($address)) {
@@ -75,11 +67,6 @@ trait CanResolveReport
         return $address;
     }
 
-    /**
-     * The last UUID in an address is the report id - that single rule covers a
-     * bare URL carrying the page's own path plus `?redline-report=<uuid>`,
-     * a dashboard link, and an already-trimmed report URL alike.
-     */
     private static function reportIdFromUrl(mixed $address): ?string
     {
         if (! is_string($address)) {
@@ -93,7 +80,6 @@ trait CanResolveReport
         return $ids === [] ? null : $ids[count($ids) - 1];
     }
 
-    /** A printable rendering of any caller-supplied address for error text. */
     private static function addressLabel(mixed $address): string
     {
         return is_string($address) ? $address : '{'.gettype($address).'}';

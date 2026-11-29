@@ -12,18 +12,7 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\CallerResolver;
 
 /**
- * A parsed-and-ready query against one resource's QuerySchema. Entry point is
- * <Model>::resourceQuery($request) - see HasQuerySchema. Typical use:
- *
- *   Report::resourceQuery($request)->use(QueryCapability::FILTER, QueryCapability::INCLUDE)->parse();
- *
- * ->use() narrows which parameter groups this request accepts. Sending a
- * group that isn't in that list (e.g. filter[] on a show() request) is a
- * 422, never a silent drop - that's what makes the grammar safe to generate
- * clients from. Omitting ->use() entirely accepts every group.
- *
- * See the grammar docblock on ReportController for the wire format each
- * group/operator enables.
+ * Parses one resource's query parameters against its QuerySchema and applies them.
  */
 final class ResourceQuery
 {
@@ -64,11 +53,7 @@ final class ResourceQuery
         return is_array($value) ? $value : array_map('trim', explode(',', (string) $value));
     }
 
-    /**
-     * Restrict which parameter groups this request accepts. Call before
-     * parse(). A group not listed here 422s if the caller sent it anyway,
-     * rather than silently ignoring it.
-     */
+    /** Restrict the accepted parameter groups; call before parse() - an unlisted group 422s. */
     public function use(QueryCapability ...$capabilities): static
     {
         $this->capabilities = $capabilities;
@@ -81,11 +66,7 @@ final class ResourceQuery
         return $this->capabilities === null || in_array($capability, $this->capabilities, true);
     }
 
-    /**
-     * Parse every accepted parameter group, collecting every violation into
-     * one 422 (never failing on the first) - params are never silently
-     * dropped, including ones excluded via ->use().
-     */
+    /** Parse every accepted group, collecting all violations into one 422 instead of failing on the first. */
     public function parse(): static
     {
         if ($this->parsed !== null) {
@@ -222,11 +203,7 @@ final class ResourceQuery
         return $builder;
     }
 
-    /**
-     * GET /{resource}/aggregate terminal. `group_by` only affects the
-     * grouped-count form (a `count` with no explicit value list) - see
-     * AggregateField::compute().
-     */
+    /** `group_by` only affects the grouped-count form - a `count` with no explicit value list. */
     public function aggregate(): array
     {
         $this->assertParsed();
@@ -246,11 +223,8 @@ final class ResourceQuery
     }
 
     /**
-     * Bucketed counts (`aggregate[status:count]=unresolved,resolved`) reuse
-     * the sibling FilterField's *full* parse+apply pipeline (not apply()
-     * alone) - e.g. so `status`'s group-vs-concrete-value expansion, which
-     * runs in normalize() at parse time, also applies to bucket keys. That
-     * cross-field reuse is why this lives here rather than on AggregateField.
+     * Bucketed counts reuse the sibling FilterField's full parse+apply pipeline, not
+     * apply() alone, so normalize()-time expansion applies to bucket keys too.
      *
      * @return array<string, int> bucket value => count
      */
@@ -281,12 +255,7 @@ final class ResourceQuery
         return $counts;
     }
 
-    /**
-     * GET /{resource} terminal - {data, meta} envelope, rows shaped by the
-     * parsed include[]. Base row is always `id`, `status`, `created_at` plus
-     * any schema-declared additional base fields; everything else (including
-     * `body` and `author`) is include-gated.
-     */
+    /** Build the {data, meta} envelope with rows shaped by the parsed include[]. */
     public function list(): array
     {
         $this->assertParsed();
@@ -319,13 +288,7 @@ final class ResourceQuery
         ];
     }
 
-    /**
-     * `paginate[per_page]` omitted entirely - no MAX_PER_PAGE ceiling applies
-     * (that only bounds an explicit per_page), so this returns every matching
-     * row unless a host opts into config('redline.api.max_rows') (off/null
-     * by default). `meta` is just `{total}` - no per_page/current_page/last_page,
-     * since there's no pagination to describe.
-     */
+    /** No per_page sent: MAX_PER_PAGE does not apply, only config('redline.api.max_rows') caps the rows, and meta is just {total}. */
     private function unpaginatedList(Builder $query): array
     {
         $maxRows = config('redline.api.max_rows');
@@ -351,12 +314,7 @@ final class ResourceQuery
         ];
     }
 
-    /**
-     * GET /{resource}/{id} terminal - one resource, shaped by the parsed
-     * include[]. Callers needing role-gated fields beyond what a `gate:`
-     * IncludeField expresses (e.g. `show()`'s auto-transition side effect)
-     * still read $model directly; this only covers the include-driven shape.
-     */
+    /** Serialize one model shaped by the parsed include[]; callers needing more read $model directly. */
     public function hydrate(Model $model): array
     {
         $this->assertParsed();
@@ -388,10 +346,8 @@ final class ResourceQuery
     }
 
     /**
-     * Which relations to eager-load (and with which columns), withCount, and
-     * withExists - derived from the parsed include[] entries, plus any
-     * `<relation>_count` sort target that needs its count column selected
-     * before applySort() runs (see countSortRelation()).
+     * Relations to eager-load, withCount and withExists, from the parsed include[]
+     * plus any `<relation>_count` sort target (see countSortRelation()).
      *
      * @return array{with: array<int, string>, counts: array<int, string>, exists: array<int, string>}
      */
@@ -464,11 +420,8 @@ final class ResourceQuery
     }
 
     /**
-     * The relation a `sort[<relation>_count]` target counts, or null when the
-     * target isn't a count-sort or the model defines no such relation. A count
-     * sort is only meaningful once the count column exists, so the relation is
-     * fed into the counts plan before applySort() emits ORDER BY - otherwise
-     * `sort[reports_count]` orders by a column the query never selected.
+     * The relation a `sort[<relation>_count]` target counts; it is fed into the counts
+     * plan before applySort() emits ORDER BY, which would otherwise name an unselected column.
      */
     private function countSortRelation(string $target): ?string
     {
@@ -482,12 +435,8 @@ final class ResourceQuery
     }
 
     /**
-     * The join column Eloquent's relation loader keys its dictionary on for
-     * $relationName - the related PK for belongsTo, the FK column otherwise.
-     * A trimmed select that omits this column makes the relation silently
-     * resolve to null for every row (200 OK, no error) - hence this is always
-     * injected into a column-trimmed eager load regardless of what the
-     * caller asked for.
+     * The column Eloquent keys its relation dictionary on; a trimmed select that omits
+     * it silently nulls every row, so it is always injected into a trimmed eager load.
      */
     private function joinKeyFor(string $relationName): string
     {
@@ -564,10 +513,6 @@ final class ResourceQuery
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Group parsers
-    // -----------------------------------------------------------------------
-
     /** @return array<int, array{field: FilterField, target: string, attribute: ?string, operator: string, value: mixed, delegate?: array}> */
     private function parseFilters(array &$errors): array
     {
@@ -605,11 +550,8 @@ final class ResourceQuery
     }
 
     /**
-     * `filter[<target>.<attribute>:<operator>]` where <attribute> isn't one
-     * of $target's own explicit entries - validated and applied against the
-     * RELATED resource's own filter schema instead, via whereHas(). See
-     * FilterField::$relatedSchema for why this exists rather than a
-     * $hidden-derived or wide-open attribute surface.
+     * Validate a `filter[<target>.<attribute>]` key against the related resource's own
+     * filter schema; the owner's relatedFilters allowlist is the security boundary.
      *
      * @return array{field: FilterField, target: string, attribute: string, operator: string, value: mixed, delegate: array}|null
      */
@@ -652,14 +594,8 @@ final class ResourceQuery
     }
 
     /**
-     * Parses filter[]-style keys - `include[]=token`, `include[target]=a,b`,
-     * `include[target][]=a`, `include[target.attribute]`, and bare tokens
-     * from `include=a,b` - into one entry per (target, operator). Two
-     * spellings of the same (target, operator) merge their attribute lists
-     * (`include[author]=id&include[author.initials]` -> one `author` entry
-     * with `['id','initials']`); a bare request and an explicit field list
-     * for the same (target, operator) is a conflict, not a merge, since it's
-     * genuinely ambiguous which the caller meant.
+     * Parse include[] keys into one entry per (target, operator), merging attribute lists
+     * for the same pair; bare plus an explicit list for one pair is a conflict.
      *
      * @return array<int, array{field: IncludeField, target: string, operator: ?string, attributes: array<int, string>}>
      */
@@ -767,11 +703,7 @@ final class ResourceQuery
     }
 
     /**
-     * Normalize every accepted include[] wire shape into a flat list of
-     * [rawKey, rawValue] pairs - list-form tokens (`include[]=title`) become
-     * [token, ''], map-form entries (`include[author]=id,name`) become
-     * [author, 'id,name'] as-is, and a bare comma string (`include=a,b`)
-     * splits into one pair per token.
+     * Flatten every accepted include[] wire shape into a flat list of [rawKey, rawValue] pairs.
      *
      * @return array<int, array{0: string, 1: mixed}>
      */
@@ -791,10 +723,8 @@ final class ResourceQuery
     }
 
     /**
-     * Turn one include[] value into an attribute list, or null (having
-     * recorded an error) when the value isn't a flat list of scalars -
-     * e.g. `include[author][x][y]=1` gives a nested array, which would
-     * otherwise silently degrade to the literal string "Array".
+     * Turn one include[] value into an attribute list, or null (error recorded) when nested -
+     * which would otherwise degrade to the literal string "Array".
      *
      * @return array<int, string>|null
      */
@@ -909,13 +839,7 @@ final class ResourceQuery
         return $parsed;
     }
 
-    /**
-     * A second grouping dimension for the grouped-count form of `count`
-     * (`aggregate[location:count]&group_by[]=status`) - nests the counts by
-     * this column instead of returning one flat total per value. Only one
-     * group_by column is supported; it must itself be a plain-column
-     * aggregatable target (i.e. usable as a count target on its own).
-     */
+    /** Parse the single optional group_by[] column, which must itself be a plain-column aggregate target. */
     private function parseGroupBy(array &$errors): ?string
     {
         $raw = $this->request->query('group_by');
@@ -945,9 +869,8 @@ final class ResourceQuery
     }
 
     /**
-     * Split a `<target>[.<attribute>][:<operator>]` query key. Only the
-     * first colon and first dot matter - targets never contain either, so
-     * `explode(..., 2)` is safe even for `screenshot.url` or `author.id`.
+     * Split a `<target>[.<attribute>][:<operator>]` key; only the first colon and first dot
+     * matter, so `explode(..., 2)` is safe even for `screenshot.url`.
      *
      * @return array{0: string, 1: string, 2: string}
      */
@@ -969,9 +892,7 @@ final class ResourceQuery
     }
 
     /**
-     * Same shape as splitKey(), but with include[]-appropriate defaults: no
-     * dot means no attribute qualifier (not "id"), no colon means the bare
-     * form (not "eq") - filter's defaults are filter-specific and wrong here.
+     * Same as splitKey() without filter's defaults: no dot means no attribute, no colon the bare form.
      *
      * @return array{0: string, 1: string|null, 2: string|null}
      */

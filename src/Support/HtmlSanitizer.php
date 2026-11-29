@@ -6,13 +6,9 @@ use HTMLPurifier_Config;
 
 /**
  * The single HTML allowlist for report/comment bodies, shared by HTTP and MCP
- * writes through the Actions layer (previously a private base-controller
- * method).
- *
- * Allowlist-sanitize rich-text HTML on write, so stored content is safe
- * regardless of how it is later rendered (the dashboard/widget render bodies
- * with v-html). The allowlist matches the TipTap editor's enabled marks/nodes;
- * everything else is stripped.
+ * writes through the Actions layer. Sanitised on write, so stored content is
+ * safe however it is later rendered (the dashboard and widget use v-html); the
+ * allowlist matches the TipTap editor's enabled marks and nodes.
  */
 final class HtmlSanitizer
 {

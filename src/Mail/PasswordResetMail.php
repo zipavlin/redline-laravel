@@ -7,9 +7,8 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Carries a temporary signed link that lets the user set a new password.
- * Used by both the self-service "forgot password" flow and admin-triggered resets.
- * Never contains a plaintext password.
+ * Carries a temporary signed link that lets the user set a new password; both
+ * flows use it. Never contains a plaintext password.
  */
 class PasswordResetMail extends Mailable
 {

@@ -8,12 +8,8 @@ use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Open registration - anyone can self-register and freely choose any role.
- *
- * The first user to claim developer or admin is automatically promoted to admin
- * if no admin exists yet.
- *
- * Suitable for internal staging environments where all users are trusted.
+ * Open registration: anyone can self-register with any role, and the first
+ * developer/admin is promoted when no admin exists.
  */
 class OpenAuthProvider extends AuthProvider implements Listable
 {

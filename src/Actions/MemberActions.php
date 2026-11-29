@@ -10,18 +10,13 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\Members;
 
 /**
- * Report members - the write side of the report-user pivot (HTTP
- * POST/DELETE /report/{report}/member). Reads live on Report::querySchema()
- * (include[members], filter[member]); these two operations mutate pairs and
- * always answer with the report's full, name-sorted member list (author
- * excluded) so the client never has to refetch or reconcile.
+ * The write side of the report-user pivot; both operations answer with the
+ * report's full member projection so the client never has to refetch.
  */
 class MemberActions extends Action
 {
     /**
-     * Additive and idempotent: pairs that already exist are left alone, so
-     * re-posting the same list is a no-op rather than a 409 or a duplicate
-     * row. Returns the report's full member projection.
+     * Additive and idempotent: re-posting an existing pair is a no-op, not a 409.
      */
     public function store(User $user, Request $request, Report $report): array
     {
@@ -46,9 +41,7 @@ class MemberActions extends Action
     }
 
     /**
-     * Remove the given member pairs. Removing a pair that does not exist is a
-     * no-op (idempotent), matching store(). Returns the report's full member
-     * projection.
+     * Removes the given pairs; removing a missing pair is a no-op, matching store().
      */
     public function destroy(User $user, Request $request, Report $report): array
     {
@@ -66,10 +59,8 @@ class MemberActions extends Action
     }
 
     /**
-     * Drop the report's author from an incoming member id list: posting the
-     * author is a no-op (like an already-existing pair), never a validation
-     * error. The author is the `author` relation, while `members` holds
-     * additional collaborators.
+     * Drops the author from an incoming id list; posting the author is a no-op,
+     * never a validation error.
      *
      * @param  array<int, string>  $userIds
      * @return array<int, string>
@@ -98,10 +89,8 @@ class MemberActions extends Action
     }
 
     /**
-     * Reject the whole request when any id does not resolve to a user eligible to
-     * be a member, rather than silently skipping it - a partial attach would hide
-     * a client bug. Pending accounts are not eligible (they cannot log in), and
-     * neither are guests (a guest is never a member candidate).
+     * Rejects the whole request when any id is not an eligible member; a partial
+     * attach would hide a client bug.
      *
      * @param  array<int, string>  $userIds
      */

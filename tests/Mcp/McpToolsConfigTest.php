@@ -10,10 +10,9 @@ use Zipavlin\Redline\Mcp\Tools\ReportGetTool;
 use Zipavlin\Redline\Mcp\Tools\ReportListTool;
 
 /**
- * The effective MCP tool list: code-level DEFAULT_TOOLS (the read tools
- * plus the three Actions-driven write tools) plus whatever the host's
- * published redline.mcp.tools adds, merged UNDER the defaults - a null,
- * partial, or stale published config can never blank the list.
+ * The effective MCP tool list: code-level DEFAULT_TOOLS plus whatever the host's
+ * published redline.mcp.tools adds, merged UNDER the defaults - a null, partial,
+ * or stale published config can never blank the list.
  */
 const DEFAULT_NAMES = [
     'report_list',

@@ -11,12 +11,10 @@ beforeEach(function () {
     $this->devHeaders = authHeaders('developer');
 });
 
-// ---------------------------------------------------------------------------
 // The relatedFilters allowlist is the security boundary for relation-attribute
-// filters. Pass 2 makes User::querySchema() expose email/role/status for its
-// own admin endpoint; these tests assert that does NOT widen what's reachable
+// filters: User::querySchema() exposes email/role/status for its own admin
+// endpoint, and these tests assert that does NOT widen what is reachable
 // through Report's `author` relation on the all-roles /report endpoint.
-// ---------------------------------------------------------------------------
 
 it('constructing a delegating FilterField without a relatedFilters allowlist throws', function () {
     expect(fn () => new FilterField(
@@ -42,9 +40,9 @@ it('allows filter[author.name] because Report opts name into its relatedFilters'
 });
 
 it('rejects filter[author.email] even though User::querySchema() now declares an email filter', function () {
-    // Regression guard for the Pass 2 oracle: User exposing `email` for /user must
-    // not make `filter[author.email:like]` reachable on /report. The relatedFilters
-    // allowlist (['name']) is what stops it - proven by User genuinely having `email`.
+    // User exposing `email` for /user must not make `filter[author.email:like]`
+    // reachable on /report; the relatedFilters allowlist (['name']) is what
+    // stops it - proven by User genuinely having `email`.
     expect(User::querySchema()->filters)->toHaveKey('email');
 
     $this->getJson('/redline/api/report?filter[author.email:like]=%40example.com', $this->devHeaders)

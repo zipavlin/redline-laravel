@@ -15,15 +15,12 @@ use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 
 /**
- * THE comment read+write path, shared by the HTTP controller and the MCP
- * `comment_create` tool - mirror of ReportActions for comment bodies.
+ * The comment read+write path, shared by the HTTP controller and the MCP tools.
  */
 class CommentActions extends Action
 {
     /**
-     * A report's comment list, oldest first (HTTP GET
-     * /report/{report}/comment). Same rows the HTTP endpoint has always
-     * returned; the MCP contract pages over its own envelope instead.
+     * A report's comment list, oldest first.
      */
     public function list(Request $request, Report $report): array
     {
@@ -39,10 +36,8 @@ class CommentActions extends Action
     }
 
     /**
-     * One page of the same list, for the MCP `comment_list` envelope - the LIST
-     * gate and the query itself are shared with list(), so the two surfaces
-     * cannot drift apart. The id tiebreak keeps paging deterministic where
-     * created_at collides (the grammar's default sort does the same).
+     * One page of the same list for the MCP envelope; the id tiebreak keeps
+     * paging deterministic where created_at collides.
      *
      * @return LengthAwarePaginator<int, Comment>
      */
@@ -58,8 +53,6 @@ class CommentActions extends Action
     }
 
     /**
-     * A report's comments, oldest first - the one query both readers run.
-     *
      * @return Builder<Comment>
      */
     private function query(Report $report): Builder
@@ -71,9 +64,7 @@ class CommentActions extends Action
     }
 
     /**
-     * Create a comment (HTTP POST /report/{report}/comment and MCP
-     * comment_create). Mirrors the HTTP POST gate exactly: the comments feature
-     * must be enabled, then the CREATE role gate, then the body validation.
+     * Creates a comment; the feature gate, CREATE gate and body validation run in that order.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -99,9 +90,8 @@ class CommentActions extends Action
     }
 
     /**
-     * Rewrite a comment's body (HTTP PATCH /report/{report}/comment/{comment}).
-     * Author only, and the addressed parent pair must match. Bodies stay
-     * immutable through MCP - there is no edit tool.
+     * Rewrites a comment body; author only, the addressed parent pair must match,
+     * and MCP has no edit surface.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -124,8 +114,7 @@ class CommentActions extends Action
     }
 
     /**
-     * Delete a comment (HTTP DELETE /report/{report}/comment/{comment}).
-     * Own or admin, and the addressed parent pair must match.
+     * Deletes a comment; own or admin, and the addressed parent pair must match.
      */
     public function delete(Report $report, Comment $comment, User $user): void
     {
@@ -152,8 +141,6 @@ class CommentActions extends Action
     }
 
     /**
-     * The POST rule set (assertingFeature happens before this - see create()).
-     *
      * @return array<string, mixed>
      */
     public static function createRules(): array

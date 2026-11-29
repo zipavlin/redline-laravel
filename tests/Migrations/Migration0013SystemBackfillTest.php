@@ -6,17 +6,14 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * 0013 is the irreversible-against-real-data migration: it folds every
- * pre-change flat `browser` object into `system.browser` plus `system.os`,
- * then drops `browser`. The booted in-memory database already has every
- * migration applied, so this test builds its own pre-change database (0001-0012
- * run in order against a fresh connection), seeds legacy rows as installed
- * hosts hold them, and proves the round-trip loses nothing, up() and down().
+ * 0013 folds every pre-change flat `browser` object into `system.browser` plus
+ * `system.os`, then drops `browser`. The booted in-memory database already has
+ * every migration applied, so this test builds its own pre-change database
+ * (0001-0012 in order against a fresh connection), seeds legacy rows as
+ * installed hosts hold them, and proves the round trip loses nothing.
  *
  * `user_agent` moves into `system.browser` verbatim: it stays in storage and is
- * stripped at read, which is what lets down() restore the exact column. A bare
- * legacy `os` string becomes `{ name }` - the v4 shape is { name, version? }
- * and a bare string carries no version.
+ * stripped at read, which is what lets down() restore the exact column.
  */
 beforeEach(function () {
     ensureRedlineDirectories();

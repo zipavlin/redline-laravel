@@ -56,10 +56,9 @@ class Report extends Model
     ];
 
     /**
-     * A short title derived from the body: first non-empty line, tags
-     * stripped, trimmed, truncated to ~60 chars with an ellipsis when cut.
-     * Deliberately NOT in $appends - like every other derived field, it's
-     * include-gated (`include[title]`), not auto-serialized everywhere.
+     * A short title from the body's first non-empty line, tags stripped and limited
+     * to 60 chars. Deliberately not in $appends - derived fields are include-gated
+     * (`include[title]`).
      */
     public function getTitleAttribute(): string
     {
@@ -70,10 +69,9 @@ class Report extends Model
     }
 
     /**
-     * Serialize without `system`: the developer-gated include path is the only
-     * read surface for it (see querySchema()), so a raw model serialization -
-     * the mutation responses in ReportController - emits nothing. Fail-closed:
-     * a surface that forgets to fetch system shows no system data at all.
+     * Serialize without `system`: the developer-gated include is its only read
+     * surface, and fail-closed means a surface that forgets to fetch it shows
+     * nothing.
      */
     public function toArray(): array
     {
@@ -85,8 +83,7 @@ class Report extends Model
     }
 
     /**
-     * Statuses this user may move this report to right now: the seam's target
-     * set for the caller's role, narrowed by the lifecycle chain.
+     * The target set for the caller's role, narrowed by the lifecycle chain.
      *
      * @return Status[]
      */
@@ -126,31 +123,24 @@ class Report extends Model
     }
 
     /**
-     * The single read-side exclusion point for the members projection is
-     * Support\Members::forReport() - the author is never a member, and
-     * `isAuthoredBy()` is the predicate both that helper and the write side
-     * share.
+     * The author is never a member; this predicate is shared by the read
+     * projection (Support\Members::forReport()) and the write side.
      */
     public function isAuthoredBy(string $userId): bool
     {
         return $this->author_id !== null && $userId === $this->author_id;
     }
 
-    /**
-     * The query grammar whitelist for this resource - see the grammar docblock
-     * on QuerySchema for the wire format each entry below enables.
-     */
     public static function querySchema(): QuerySchema
     {
         return new QuerySchema(
             filters: [
-                // `status` accepts either a group (unresolved/resolved) or a concrete
-                // status value; see the STATUS GROUPS vs CONCRETE STATUSES note on
-                // ReportController. Reused verbatim by aggregate()'s bucketed counts.
+                // `status` takes a group (unresolved/resolved) or a concrete value;
+                // reused verbatim by aggregate()'s bucketed counts.
                 'status' => new FilterField(
                     operators: QueryOperator::string(),
-                    // Group-vs-concrete-value expansion runs at parse time so an unknown
-                    // status feeds the collect-all-errors bag instead of throwing mid-apply.
+                    // Expanded at parse time so an unknown status feeds the
+                    // collect-all-errors bag instead of throwing mid-apply.
                     resolver: function (Builder $query, string $operator, mixed $value): void {
                         $query->whereIn('status', $value);
                     },
@@ -177,11 +167,11 @@ class Report extends Model
                         return array_values(array_unique($resolved));
                     },
                 ),
-                // Closed-enum filter with concrete values only - unlike `status` there
-                // is no group expansion, so each value is validated against Priority at
-                // parse time and an unknown one lands in the collect-all-errors bag as
-                // `filter.priority` (422). Column-based (rather than a whereIn resolver
-                // like `status`) so `:not`/`:not_in` negate a single value/row as expected.
+                // Closed-enum filter, concrete values only - each is validated against
+                // Priority at parse time and an unknown one lands in the
+                // collect-all-errors bag as `filter.priority` (422). Column-based
+                // (rather than a whereIn resolver like `status`) so `:not`/`:not_in`
+                // negate a single value/row as expected.
                 'priority' => new FilterField(
                     operators: QueryOperator::string(),
                     column: 'priority',
@@ -205,11 +195,9 @@ class Report extends Model
                     },
                 ),
                 // Closed-enum filter over the triage deadline state, not the raw
-                // column: `due` is a *derived* state computed against now(), so it
-                // resolves to a predicate rather than a column comparison. The urgency
-                // states only match open statuses (a resolved report's stale deadline
-                // is noise); `none` is the undated state regardless of status. Only a
-                // concrete value is accepted - an unknown one feeds the
+                // column: `due` is derived against now(), so it resolves to a
+                // predicate. Urgency states only match open statuses; `none` is the
+                // undated state whatever the status. An unknown value feeds the
                 // collect-all-errors bag as `filter.due` (422).
                 'due' => new FilterField(
                     operators: [QueryOperator::EQ],
@@ -226,21 +214,18 @@ class Report extends Model
                         return $normalized;
                     },
                     resolver: function (Builder $query, string $operator, mixed $value): void {
-                        // `none` is deliberately NOT status-scoped: only the urgency
-                        // states mean "unresolved and pressing", while a report with no
-                        // deadline is simply undated whatever its status - a resolved
-                        // report lacking due_at must still match. Return before the
-                        // open-status scoping below so neither whereNotNull nor the
-                        // status whereIn is applied.
+                        // `none` is deliberately NOT status-scoped: a report with no
+                        // deadline is simply undated whatever its status, so return
+                        // before the open-status scoping below applies.
                         if ($value === 'none') {
                             $query->whereNull('due_at');
 
                             return;
                         }
 
-                        // Compare against UTC explicitly: due_at is always stored in UTC,
-                        // so the wall clock now() would otherwise bind in the host's
-                        // app timezone and shift the overdue/due-soon boundary.
+                        // Compare against UTC explicitly: due_at is stored in UTC, so
+                        // the wall clock now() would otherwise bind in the host's app
+                        // timezone and shift the overdue/due-soon boundary.
                         $now = now()->utc();
 
                         $query->whereNotNull('due_at')->whereIn('status', Status::openValues());
@@ -259,10 +244,9 @@ class Report extends Model
                 'created_at' => new FilterField(operators: QueryOperator::date(), column: 'created_at'),
                 'due_at' => new FilterField(operators: QueryOperator::date(), column: 'due_at'),
                 'location' => new FilterField(operators: QueryOperator::string(), column: 'location'),
-                // Relation filter: `filter[author]=<uuid>` / `filter[author.id:in]=a,b`
-                // (eq/in on the FK), `filter[author:exists]`, and `filter[author.name:like]`
-                // delegated to User's own schema. Only `name` is reachable here even once
-                // User exposes email/role/status for its admin-only endpoint - see
+                // Relation filter over the FK, with `filter[author.name:like]` delegated
+                // to User's schema. Only `name` is reachable here even though User
+                // exposes email/role/status for its own endpoint - see
                 // FilterField::$relatedFilters.
                 'author' => new FilterField(
                     operators: QueryOperator::relation(),
@@ -271,19 +255,17 @@ class Report extends Model
                     relatedSchema: fn () => User::querySchema(),
                     relatedFilters: ['name'],
                 ),
-                // Relation filter over the member pivot: `filter[member]=<uuid>`
-                // -> whereHas on members.id. `:not`/`:not_in` negate the whole
-                // membership predicate (see FilterField::apply()). No
-                // relatedSchema/relatedFilters on purpose - the mechanism cannot reach
-                // an attribute on a model reached THROUGH a pivot, so
-                // `filter[member.name:like]` stays unsupported and 422s on the operator
-                // allowlist instead of silently widening.
+                // Relation filter over the member pivot; `:not`/`:not_in` negate the
+                // whole membership predicate (see FilterField::apply()). No
+                // relatedSchema on purpose: the mechanism cannot reach an attribute
+                // on a model reached THROUGH a pivot, so `filter[member.name:like]`
+                // stays unsupported and 422s instead of silently widening.
                 'member' => new FilterField(
                     operators: QueryOperator::relation(),
                     relation: 'members',
                     relationColumn: 'id',
                 ),
-                // Virtual OR-field: matches the pre-grammar `search` box (body OR location).
+                // Virtual OR-field over body and location.
                 'search' => new FilterField(
                     operators: [QueryOperator::LIKE],
                     resolver: function (Builder $query, string $operator, mixed $value): void {
@@ -302,22 +284,12 @@ class Report extends Model
                     },
                 ),
 
-                // Relationship existence. `=1`/`true` -> has(), `=0`/`false` -> doesntHave();
-                // anything else 422s rather than silently matching neither (the old
-                // truthy()-only check on has_media/has_comments let a typo'd value fall
-                // through as "don't filter at all", which is what this replaces).
-                // NOTE: this replaces `has_media`, which was an OR across screenshot/video
-                // (`?has_media=1` meant "has a screenshot OR a video"). Two separate
-                // filter[]s are AND-combined (see the grammar's KNOWN BOUND), so
-                // `filter[screenshot:exists]=1&filter[video:exists]=1` means "has both",
-                // not "has either" - "has any media" is no longer expressible in one call.
-                // Existence-only relation filters: `filter[screenshot:exists]=1|0` etc.
-                // (a report's media/comments aren't filtered BY an attribute - path is an
-                // internal storage detail, and filtering reports by comment content is
-                // double-nested delegation the mechanism doesn't do yet). Comment has its
-                // own richer querySchema() for its own endpoint; it just isn't reached from
-                // here. Existence needs no relatedSchema - FilterField::apply() maps EXISTS
-                // to has()/doesntHave() generically.
+                // Existence filters: `=1`/`true` -> has(), `=0`/`false` ->
+                // doesntHave(); anything else 422s rather than silently not filtering.
+                // FilterFields are AND-combined, so both `screenshot` and `video` at 1
+                // means "has both" - "has any media" is not expressible in one call.
+                // `path` stays an internal detail, so media are existence-only, and
+                // FilterField::apply() needs no relatedSchema for EXISTS.
                 'screenshot' => new FilterField(operators: [QueryOperator::EXISTS], relation: 'screenshot'),
                 'video' => new FilterField(operators: [QueryOperator::EXISTS], relation: 'video'),
                 'comments' => new FilterField(operators: [QueryOperator::EXISTS], relation: 'comments'),
@@ -330,11 +302,10 @@ class Report extends Model
                 'element' => new IncludeField(column: 'element'),
                 'url' => new IncludeField(column: 'url'),
                 'location' => new IncludeField(column: 'location'),
-                // Developer-only, and user_agent is always stripped regardless of
-                // what was asked for - a privacy rule independent of include[].
-                // The gate is the seam's system predicate (the one SystemData::canView
-                // delegates to; the view rules stay in SystemData), so the role
-                // decision has one owner here and in the write responses.
+                // Developer-only, and user_agent is always stripped regardless of what
+                // was asked for - a privacy rule independent of include[]. The gate is
+                // the seam's system predicate (the one SystemData delegates to), so the
+                // role decision has one owner here and in the write responses.
                 'system' => new IncludeField(
                     gate: fn (?User $user) => Abilities::canViewSystem($user),
                     resolver: fn (Report $report, array $attributes, ?User $user): ?array => SystemData::forViewer($user, $report->system),
@@ -352,8 +323,8 @@ class Report extends Model
                         ? Members::forReport($report)
                         : null,
                 ),
-                // `url` reads Screenshot::$report_id and $id - both are always
-                // selected regardless of the requested attribute list.
+                // `url` reads Screenshot::$report_id and $id, so both must be selected
+                // regardless of the requested attribute list.
                 'screenshot' => new IncludeField(
                     relation: 'screenshot',
                     operators: [QueryOperator::EXISTS],
@@ -366,10 +337,9 @@ class Report extends Model
                     attributes: ['id', 'url'],
                     needs: ['url' => ['report_id', 'id']],
                 ),
-                // No per-attribute selection - each comment's shape (including
-                // its nested author snippet) is fixed, so this needs its own
-                // eager-load spec (the generic attrs-derived one can't express
-                // a nested `comments.author` load) and its own resolver.
+                // No per-attribute selection: each comment's shape (including its
+                // nested author snippet) is fixed, so this needs its own eager-load
+                // spec - the generic attrs-derived one cannot express `comments.author`.
                 'comments' => new IncludeField(
                     relation: 'comments',
                     operators: [QueryOperator::COUNT, QueryOperator::EXISTS],
@@ -388,10 +358,10 @@ class Report extends Model
                     },
                 ),
             ],
-            // The `id` tiebreaker is load-bearing, not decorative: `created_at`
-            // alone isn't a total order (rows created in a tight loop can share
-            // a timestamp), so pagination pages can otherwise legitimately
-            // overlap or skip rows between requests.
+            // The `id` tiebreaker is load-bearing, not decorative: `created_at` alone
+            // is not a total order (rows created in a tight loop can share a
+            // timestamp), so pagination pages can otherwise legitimately overlap or
+            // skip rows between requests.
             aggregates: [
                 'status' => new AggregateField(operators: [QueryOperator::COUNT], column: 'status'),
                 'priority' => new AggregateField(operators: [QueryOperator::COUNT], column: 'priority'),

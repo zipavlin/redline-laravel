@@ -5,14 +5,12 @@ namespace Zipavlin\Redline\Support;
 use Illuminate\Http\Request;
 
 /**
- * Shared Origin allowlist behind double-submit CSRF and the session login gate.
+ * Shared Origin allowlist behind double-submit CSRF and the session login gate:
+ * a request passes when its Origin matches the request's own scheme+host, or
+ * when it is listed in the comma-separated `redline.auth.allowed_origins`
+ * escape hatch for reverse-proxy setups.
  *
- * A request passes when its Origin header matches the request's own scheme+host
- * (same-origin), or when it is listed in the comma-separated
- * `redline.auth.allowed_origins` escape hatch for reverse-proxy setups.
- *
- * Callers are responsible for the "no Origin header" case: this helper only
- * answers whether a *present* Origin is allowed.
+ * Callers own the "no Origin header" case: this only judges a present Origin.
  */
 final class Origin
 {

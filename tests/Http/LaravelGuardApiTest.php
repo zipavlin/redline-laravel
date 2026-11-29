@@ -15,9 +15,6 @@ use Zipavlin\Redline\Tests\TestCase;
  * `isActive()`: that is a session lookup, so calling it from `RedlineActive` dead-ends the whole API
  * surface with a 404 - a logged-in host user included, and with it the
  * `POST /auth/login` session exchange that LaravelAuthProvider depends on.
- *
- * These tests boot the documented Laravel pair (guard + auth) and assert the
- * observable request outcomes on the API surface.
  */
 
 /** Re-boot the app with the Laravel guard + auth pair, the way

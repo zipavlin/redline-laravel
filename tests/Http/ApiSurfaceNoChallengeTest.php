@@ -5,19 +5,7 @@ use Illuminate\Http\Request;
 use Zipavlin\Redline\Exceptions\Unauthenticated;
 use Zipavlin\Redline\Tests\TestCase;
 
-/**
- * Contract v3 surface pin: no unauthenticated response on the redline
- * browser-facing API surface may ever carry a WWW-Authenticate header.
- *
- * Why this exists: Chrome pops the NATIVE Basic-Auth dialog whenever a
- * credentialed fetch receives HTTP 401 - with or without a challenge header -
- * so the API surface must not answer 401 at all (contract v3: 403 with the
- * `error: unauthenticated` marker). A host behind server-side Basic Auth is
- * broken by any slip back to 401, and header-stripping recipes can never fix
- * Chrome when the popup is driven by the status itself. The MCP route is the
- * deliberate exception (MCP clients expect 401 + the Bearer challenge) and is
- * pinned here purely as contrast.
- */
+/** No unauthenticated response on the browser-facing API may carry WWW-Authenticate: Chrome pops the native Basic-Auth dialog on a credentialed 401, so the surface answers 403 with the `error: unauthenticated` marker. The MCP route is the deliberate exception and is pinned here as contrast. */
 it('does not challenge on an anonymous auth/me probe (contract v3: 200 anonymous)', function () {
     $this->getJson('/redline/api/auth/me')
         ->assertOk()
@@ -60,10 +48,6 @@ it('does not challenge on a tokenless report attempt', function () {
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-// ---------------------------------------------------------------------------
-// Negative pins: denials that are NOT authentication denials carry no marker
-// ---------------------------------------------------------------------------
-
 it('does not mark a plain ForbiddenAction 403 with the error field', function () {
     $user = makeUser('reporter');
 
@@ -88,10 +72,6 @@ it('does not mark the CSRF 419 with the error field'.' (cookie-authenticated sta
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-// ---------------------------------------------------------------------------
-// Presented-but-invalid credentials via a CORRUPT redline_token cookie
-// ---------------------------------------------------------------------------
-
 it('does not challenge on auth/me with a corrupt redline_token cookie', function () {
     $this->withUnencryptedCookies(['redline_token' => 'garbage.cookie.value'])
         ->withCredentials()
@@ -101,13 +81,9 @@ it('does not challenge on auth/me with a corrupt redline_token cookie', function
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-// ---------------------------------------------------------------------------
-// HEAD /auth/me notes the GET-only anonymous branch: the framework treats
-// HEAD requests as GET responses but RedlineApiAuth's anonymous pass-through
-// is GET-only by design, so a HEAD probe with NO credentials still falls
-// through to the anonymous path via the same middleware only when isMethod
-// matches - i.e. HEAD answers like any protected route (403 + marker).
-// ---------------------------------------------------------------------------
+// The framework treats HEAD as GET, but RedlineApiAuth's anonymous pass-through
+// is GET-only by design, so a tokenless HEAD probe answers like any protected
+// route (403 + marker).
 
 it('answers a HEAD /auth/me probe with the denial, not an anonymous 200', function () {
     $this->call('HEAD', '/redline/api/auth/me')
@@ -115,10 +91,7 @@ it('answers a HEAD /auth/me probe with the denial, not an anonymous 200', functi
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-// ---------------------------------------------------------------------------
-// Named regression: a garbage Bearer is a denial, never a 500 (the pre-v3
-// latent bug - an escaped DomainException from firebase/php-jwt).
-// ---------------------------------------------------------------------------
+// A garbage Bearer must deny, never 500: firebase/php-jwt can throw a DomainException.
 
 it('rejects a garbage Bearer with the denial envelope on a non-me endpoint', function () {
     $this->getJson('/redline/api/user', ['Authorization' => 'Bearer '.base64_encode('jwt.garbage').'garbage'])
@@ -126,11 +99,6 @@ it('rejects a garbage Bearer with the denial envelope on a non-me endpoint', fun
         ->assertJson(['error' => 'unauthenticated'])
         ->assertHeaderMissing('WWW-Authenticate');
 });
-
-// ---------------------------------------------------------------------------
-// Framework render path: Handler::render() answers the Unauthenticated
-// exception with the v3 envelope without any host-side registration.
-// ---------------------------------------------------------------------------
 
 it('renders the Unauthenticated exception through the framework handler', function () {
     $handler = $this->app->make(ExceptionHandler::class);
@@ -147,11 +115,8 @@ it('renders the Unauthenticated exception through the framework handler', functi
         ]);
 });
 
-// ---------------------------------------------------------------------------
-// Custom REDLINE_PATH (boot-time, as a host .env writing REDLINE_PATH=\"/redline\"
-// would produce): the path must never miss a Request::is() comparison - that
-// regression used to restore the anonymous-me 403 AND downgrade the MCP 401.
-// ---------------------------------------------------------------------------
+// A leading-slash REDLINE_PATH must never miss a Request::is() comparison; that
+// regression restored the anonymous-me 403 and downgraded the MCP 401.
 
 /** Boot with a leading-slash REDLINE_PATH (the regressor shape). */
 function bootWithLeadingSlashPath(): void
@@ -209,10 +174,8 @@ it('keeps the MCP surface on v2 under a leading-slash REDLINE_PATH: 401 and chal
         bootBackAfterLeadingSlashPath();
     }
 });
-// ---------------------------------------------------------------------------
-// Only 'Bearer ' is parsed - an HTTP Basic Authorization header presents no
-// redline credentials at all, so me() completes anonymously (never a 401).
-// ---------------------------------------------------------------------------
+// Only 'Bearer ' is parsed: an HTTP Basic header presents no redline credentials,
+// so me() completes anonymously (never a 401).
 
 it('treats an Authorization header without a Bearer prefix as no credentials', function () {
     $basic = 'Basic '.base64_encode('reporter@example.com:secret123');
@@ -223,13 +186,10 @@ it('treats an Authorization header without a Bearer prefix as no credentials', f
         ->assertHeaderMissing('WWW-Authenticate');
 });
 
-// ---------------------------------------------------------------------------
-// The MCP branch must fail CLOSED on path variance. Empirically (pinned):
-// mixed case is a route miss behind the SPA catch-all (405 method gate, no
-// auth decision, no challenge); doubled slashes are URI-normalized by
-// Symfony, so they ARE the MCP route and keep its contract 401 + challenge
-// - neither leaks credentials nor puts the challenge on the browser surface.
-// ---------------------------------------------------------------------------
+// The MCP branch must fail closed on path variance: mixed case is a route miss
+// behind the SPA catch-all (405 method gate, no auth decision, no challenge),
+// while doubled slashes are URI-normalized by Symfony, so they ARE the MCP route
+// and keep its contract 401 + challenge.
 
 it('answers mixed-case MCP path misses with no auth decision or challenge', function () {
     $this->postJson('/redline/API/mcp', initializeMcpBody())

@@ -9,18 +9,8 @@ use Zipavlin\Redline\Support\UpdateMarker;
 /**
  * Composer script listener that keeps an installed Redline current.
  *
- * `redline:install` (and `redline:update` for pre-existing installs) migrate
- * the host app's composer.json to the per-run `post-autoload-dump` entry
- * `Zipavlin\Redline\ComposerHook::ensureCurrent`, so a composer run echoes
- * the hook once (instead of once per updated package) and re-runs
- * `redline:update --force` only when the installed version has drifted from
- * the marker file (see UpdateMarker). The legacy per-package
- * `postPackageUpdate` entry stays supported for hosts still carrying it
- * until their first migrated run.
- *
- * `composer/composer` is not a dependency of this package, so the event is
- * duck-typed rather than type-hinted: the class has to load and stay silent
- * even where Composer's own classes are unavailable.
+ * composer/composer is not a dependency of this package, so events are
+ * duck-typed: the class must load where Composer's classes are unavailable.
  */
 final class ComposerHook
 {
@@ -31,13 +21,8 @@ final class ComposerHook
     private const TIMEOUT = 300;
 
     /**
-     * The `post-autoload-dump` script entry: keep the install current after
-     * every composer run. Fires once per run, so composer's output shows the
-     * hook once; the actual update only spawns on version drift.
-     *
-     * Never throws and never fails the parent composer command: under
-     * Composer 2 a script exiting non-zero fails the whole command, so any
-     * failure is swallowed into a printed failure report and a void return.
+     * Never throws: under Composer 2 a script exiting non-zero fails the whole
+     * command, so failures are swallowed into a printed report.
      */
     public static function ensureCurrent(): void
     {
@@ -60,14 +45,8 @@ final class ComposerHook
     }
 
     /**
-     * Composer script entry point for the legacy per-package hook. `$event` is
-     * Composer's post-package-update event (Composer\Installer\PackageEvent),
-     * duck-typed because composer/composer is not a dependency of this
-     * package.
-     *
-     * Never throws and never fails the parent `composer update`: that
-     * operation already succeeded, and a failed migration must not turn it
-     * into a failure.
+     * Legacy per-package hook. Never throws: composer update already succeeded
+     * and a failed migration must not turn it into a failure.
      */
     public static function postPackageUpdate(object $event): void
     {
@@ -87,9 +66,6 @@ final class ComposerHook
     }
 
     /**
-     * Whether this post-package-update event concerns Redline itself and the
-     * skip switch is off.
-     *
      * @param  object  $event  Composer's post-package-update event (Composer\Installer\PackageEvent).
      */
     public static function shouldUpdate(object $event): bool
@@ -103,15 +79,8 @@ final class ComposerHook
     }
 
     /**
-     * The updated package's name, read off the operation the event carries.
-     *
-     * Composer's post-package-update event is Composer\Installer\PackageEvent,
-     * dispatched by EventDispatcher::dispatchPackageEvent() from
-     * InstallationManager. It exposes getOperation() - not the updated package
-     * directly - and the operation for an update is an UpdateOperation whose
-     * getTargetPackage() is the incoming package. Every link stays duck-typed
-     * because composer/composer is not a dependency here and the real event
-     * class must remain unloadable.
+     * The event exposes getOperation(), not the updated package; the operation's
+     * getTargetPackage() is the incoming one. Duck-typed throughout.
      *
      * @param  object  $event  Composer's post-package-update event (Composer\Installer\PackageEvent).
      */
@@ -133,11 +102,8 @@ final class ComposerHook
     }
 
     /**
-     * Spawn `redline:update --force` and stream its STDOUT/STDERR live through
-     * the hook's output streams, so migrations, asset publishing and cache
-     * clears show progress while running. Shared by both entry points. The
-     * spawn is best-effort: any throwable becomes a printed failure report,
-     * never a script exit code.
+     * Spawns `redline:update --force` and streams its output live. Any throwable
+     * becomes a printed failure report, never a script exit code.
      */
     private static function runUpdate(string $root): void
     {
@@ -173,10 +139,6 @@ final class ComposerHook
         }
     }
 
-    /**
-     * The spawned update process, or whatever the test factory seam
-     * substitutes for one in the suite.
-     */
     private static function newProcess(string $root): object
     {
         if (self::$processFactory !== null) {
@@ -195,9 +157,6 @@ final class ComposerHook
         return $process;
     }
 
-    /**
-     * One streamed STDOUT/STDERR chunk from the spawned update, verbatim.
-     */
     private static function streamChunk(string $type, string $data): void
     {
         fwrite($type === Process::ERR ? self::$stderr : self::$stdout, $data);
@@ -228,9 +187,8 @@ final class ComposerHook
     }
 
     /**
-     * @internal test seam: redirect the hook's output away from the real
-     * STDOUT/STDERR; omitting both arguments restores the streams that PHP
-     * defined at startup.
+     * @internal test seam: redirect the hook's output; omitting both arguments
+     * restores the streams PHP defined at startup.
      */
     public static function setOutputStreams($stdout = null, $stderr = null): void
     {

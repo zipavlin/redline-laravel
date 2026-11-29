@@ -114,7 +114,7 @@ class RedlineServiceProvider extends ServiceProvider
             __DIR__.'/../config/redline.php' => config_path('redline.php'),
         ], 'redline-config');
 
-        // Mail templates - publish to let host apps customize the emails.
+        // Mail templates - let host apps customize the emails.
         $this->publishes([
             __DIR__.'/../resources/views/mail' => resource_path('views/vendor/redline/mail'),
         ], 'redline-mail-views');
@@ -125,7 +125,6 @@ class RedlineServiceProvider extends ServiceProvider
             __DIR__.'/../resources/stubs/script.blade.php' => resource_path('views/vendor/redline/script.blade.php'),
         ], 'redline-script');
 
-        // Artisan commands are always registered.
         if ($this->app->runningInConsole()) {
             $this->commands([
                 InstallCommand::class,
@@ -147,21 +146,18 @@ class RedlineServiceProvider extends ServiceProvider
             /** @var StorageProvider $storage */
             $storage = $this->app->make(StorageProvider::class);
 
-            // API routes and the dashboard shell are available once the guard
-            // says the package should wire up its middleware at boot.
+            // API routes and the dashboard shell load once the guard says the
+            // package should wire up its middleware at boot.
             $this->loadRoutesFrom(__DIR__.'/../routes/api.php');
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
-            // Load view files
             $this->loadViewsFrom(__DIR__.'/../resources/views', 'redline');
 
-            // Widget injection
             $this->callAfterResolving(Kernel::class, function (Kernel $kernel): void {
                 /** @var \Illuminate\Foundation\Http\Kernel $kernel */
                 $kernel->appendMiddlewareToGroup('web', ShowRedlineWidget::class);
             });
 
-            // Bind model implementations into the IoC container.
             $storage->boot();
         }
 
@@ -174,49 +170,13 @@ class RedlineServiceProvider extends ServiceProvider
 
     /**
      * Register the MCP route and - in the console only - load the package route
-     * files, so `php artisan route:cache` compiles a cache that HOLDS the
-     * package's HTTP surface.
+     * files, so `php artisan route:cache` compiles a cache holding the HTTP surface.
      *
-     * Route files load in the console unconditionally (route:cache, artisan,
-     * tests): no guard decision is made at compile time, because one cannot be
-     * made - request-state guards (an IP guard needs the request IP;
-     * LaravelGuardProvider needs a started session) are unanswerable at
-     * route:cache time, and a compiled cache crosses environments (built on
-     * staging, served on production), so a compile-time answer would either
-     * miscompile or leave the public surface bare on the serving host.
-     * Instead the guard is enforced PER REQUEST - RedlineActive covers the
-     * api + web groups (404 api / 403 web) and the `mcp` feature is enforced
-     * per request by RedlineMcpEnabled - which is exactly what makes a cache
-     * built in one environment safe to serve in another. The MCP route is
-     * guarded per request like every other redline surface: the registration
-     * runs INSIDE a Route::middleware([RedlineActive, RedlineMcpEnabled])
-     * ::group(), so both gates are prepended to EVERY route laravel/mcp creates
-     * for the URI - the POST server route (ahead of laravel/mcp's own
-     * ReorderJsonAccept/ValidateMcpHeaders/AddWwwAuthenticateHeader and of our
-     * rate limiter + redline auth) and the vendor's unnamed GET/DELETE 405
-     * shapes, which carry no other middleware at all. The group middleware
-     * stays FIRST on all three, so a guard-inactive host answers 404 before
-     * vendor header validation (a malformed-header POST would otherwise be a
-     * 400), before a method probe (a GET would otherwise be a 405), and before
-     * any rate limiting or authentication (zero traces: not even a limiter
-     * side effect); a host whose `mcp` feature was turned off after a cache was
-     * compiled gets the same bare 404 on all three shapes instead of a stale
-     * server or a vendor 405.
-     *
-     * That per-request wrapping is safe under every built-in guard: under
-     * EnvironmentGuardProvider (the default), IpGuardProvider and
-     * DebugGuardProvider the predicate reads no session, and under
-     * LaravelGuardProvider shouldServeRoutes() is always true. The feature is
-     * still feature-gated and bearer-authenticated (`rlm_` tokens only), so
-     * the route keeps round-tripping a cache whenever the feature is on.
-     *
-     *  - console (route:cache, artisan, tests): route files load here;
-     *  - HTTP runtime without a cache: routes load in the guard branch in
-     *    boot() (loading them again here would duplicate every route name),
-     *    while the MCP route registers here (feature-gated);
-     *  - HTTP runtime with a cache: nothing re-registers (the cache already
-     *    holds it); enforcement that cannot be baked into a cache stays
-     *    per-request (RedlineActive, RedlineMcpEnabled).
+     * Route files load in the console unconditionally: request-state guards are
+     * unanswerable at route:cache time (an IP guard needs the request, a session
+     * guard needs a started session) and a cache crosses environments. The guard
+     * is therefore enforced per request instead - RedlineActive covers the api +
+     * web groups (404 api / 403 web) and RedlineMcpEnabled the `mcp` feature.
      */
     private function registerRoutesAcrossCaching(): void
     {
@@ -233,16 +193,13 @@ class RedlineServiceProvider extends ServiceProvider
             return;
         }
 
-        // laravel/mcp attaches ReorderJsonAccept / ValidateMcpHeaders /
-        // AddWwwAuthenticateHeader itself and ->middleware() only APPENDS to
-        // that list - so RedlineActive inside ->middleware() would NOT be
-        // the outermost middleware, and the vendor GET/DELETE 405 routes
-        // (Registrar::web() registers them on the same URI with NO
-        // middleware at all) would answer 405 on a guard-inactive host. The
-        // group wrap fixes both: Laravel prepends group middleware onto
-        // every route created inside, so the guard leads all three shapes.
-        // Route-level ->middleware() only orders what follows: IP bucket
-        // before auth, user bucket after (its key needs the resolved user).
+        // laravel/mcp attaches its own header middleware and ->middleware() only
+        // APPENDS to it, so RedlineActive there would not be outermost and the
+        // vendor's GET/DELETE 405 routes (registered with no middleware) would
+        // answer 405 on a guard-inactive host. A Route::group() wrap prepends
+        // its middleware to every route created inside. Route-level
+        // ->middleware() only orders what follows: IP bucket before auth, user
+        // bucket after (its key needs the resolved user).
         Route::middleware([RedlineActive::class, RedlineMcpEnabled::class])->group(function (): void {
             Mcp::web(config('redline.path', 'redline').'/api/mcp', RedlineServer::class)
                 ->name('redline.mcp')
@@ -277,12 +234,9 @@ class RedlineServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether a usable mailer is configured for the host app. Derived from env
-     * (no committed config): the resolved default mailer must be a real transport
-     * (not log/array/null), and the REDLINE_MAIL kill-switch must not be off.
-     *
-     * Email-dependent actions (verification, forgot-password, notifications) are
-     * gated on this so an unconfigured mailer never breaks a request.
+     * Whether a usable mailer is configured: a real transport (not log/array/null)
+     * and the REDLINE_MAIL kill-switch not off. Email-dependent actions are gated
+     * on this so an unconfigured mailer never breaks a request.
      */
     public static function mailConfigured(): bool
     {
@@ -296,13 +250,11 @@ class RedlineServiceProvider extends ServiceProvider
     }
 
     /**
-     * Best-effort mail send: no-op unless a mailer is configured, and never lets a
-     * mail failure bubble into the HTTP response (a misconfigured mailer is logged,
-     * not fatal). Sent synchronously so it works without a queue worker - fine for
-     * the low volume of a staging bug tracker.
+     * Best-effort send: no-op unless a mailer is configured, and a mail failure is
+     * reported, never raised. Sent synchronously so it works without a queue worker.
      *
-     * Returns whether the message was handed to the transport; callers that need to
-     * distinguish "no mailer" from "send failed" must check mailConfigured() first.
+     * Callers that must distinguish "no mailer" from "send failed" check
+     * mailConfigured() first.
      *
      * @param  string|array<int, string>  $to
      */

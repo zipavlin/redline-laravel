@@ -6,10 +6,6 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Happy path
-// ---------------------------------------------------------------------------
-
 it('returns 201 with the created report on a valid request', function () {
     $this->postJson('/redline/api/report', makeReportData(), authHeaders('reporter'))
         ->assertStatus(201)
@@ -57,10 +53,6 @@ it('never emits system in the created report payload', function () {
     expect($body)->not->toHaveKey('system');
 });
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 it('returns 422 when url is missing', function () {
     $data = makeReportData();
     unset($data['url']);
@@ -87,10 +79,6 @@ it('returns 422 when body is missing', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['body']);
 });
-
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
 
 it('denies the request with 403 and the error marker when no token is provided', function () {
     $this->postJson('/redline/api/report', makeReportData())

@@ -22,11 +22,7 @@ readonly class ShowRedlineWidget
     /**
      * Inject the Redline widget script before </body> on HTML responses.
      *
-     * Passes through unchanged when:
-     *   - The guard is inactive (safety net - guard gates registration too)
-     *   - The response is not a regular string-body response (binary, streamed…)
-     *   - The Content-Type is not text/html
-     *   - The response body contains no </body> tag
+     * The guard check is a safety net - the guard already gates registration.
      *
      * @throws Throwable
      */
@@ -63,8 +59,6 @@ readonly class ShowRedlineWidget
     }
 
     /**
-     * Build the full widget injection: config, CSS, HTML, and scripts.
-     *
      * @throws Throwable
      */
     private function buildScript(): string

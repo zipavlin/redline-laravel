@@ -16,14 +16,9 @@ use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
- * `screenshot_get` - the report's one screenshot, inline as image content when
- * it is at or under the ~2 MB inline threshold, and otherwise as metadata plus
- * the authenticated binary URL: a 5 MB PNG base64-encodes to ~6.7 MB of agent
- * context, so larger images are never inlined.
- *
- * The read, its VIEW gate, the file-name guard and the path composition all
- * come from ScreenshotActions: only the transport answer (inline image vs
- * metadata) is the tool's own.
+ * `screenshot_get` - the report's screenshot, inline when it is at or under the ~2 MB
+ * threshold, otherwise as metadata plus the authenticated URL: a 5 MB PNG would
+ * base64-encode to ~6.7 MB of agent context.
  */
 #[IsReadOnly]
 class ScreenshotGetTool extends Tool
@@ -104,10 +99,6 @@ class ScreenshotGetTool extends Tool
         });
     }
 
-    /**
-     * Small images travel inline; anything over the threshold comes back as
-     * metadata plus the authenticated URL instead of megabytes of context.
-     */
     private function inlineOrMetadata(Screenshot $screenshot, string $file): Response
     {
         $bytes = (int) filesize($file);

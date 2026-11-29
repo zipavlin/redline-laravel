@@ -27,10 +27,6 @@ function makePendingUser(string $name = 'Pending Person'): User
     ]);
 }
 
-// ---------------------------------------------------------------------------
-// Index
-// ---------------------------------------------------------------------------
-
 // The admin user table's row shape, expressed as include[] tokens (base row is
 // id/status/created_at; everything else is include-gated, like every resource).
 const USER_INCLUDE = 'include[]=name&include[]=email&include[]=role'
@@ -213,10 +209,6 @@ it('serves the widget member-picker query to a reporter', function () {
         ->and(collect($body)->pluck('name')->all())->toBe($expectedNames);
 });
 
-// ---------------------------------------------------------------------------
-// Show
-// ---------------------------------------------------------------------------
-
 it('returns user detail with stats', function () {
     $user = makeUser('reporter');
 
@@ -246,10 +238,6 @@ it('rejects non-admins from user show', function () {
     $this->getJson("/redline/api/user/{$user['id']}", authHeaders('reporter'))->assertStatus(403);
 });
 
-// ---------------------------------------------------------------------------
-// Aggregate (replaces the deleted /user/overview)
-// ---------------------------------------------------------------------------
-
 it('returns user status counts via /user/aggregate for admins', function () {
     makeUser('reporter');
     makePendingUser('Waiting User');
@@ -267,10 +255,6 @@ it('returns user status counts via /user/aggregate for admins', function () {
 
     expect($reporterCounts['status']['count'])->toBe(['approved' => 1, 'pending' => 1]);
 });
-
-// ---------------------------------------------------------------------------
-// Store / Update / Destroy
-// ---------------------------------------------------------------------------
 
 it('creates a user via store and returns the index-row shape', function () {
     $body = $this->postJson('/redline/api/user', [
@@ -465,10 +449,6 @@ it('rejects non-admins from destroy', function () {
         ->assertStatus(403);
 });
 
-// ---------------------------------------------------------------------------
-// Approve / Reset password
-// ---------------------------------------------------------------------------
-
 it('approves a pending user', function () {
     $pending = makePendingUser();
 
@@ -486,10 +466,6 @@ it('rejects non-admins from approve', function () {
     $this->postJson("/redline/api/user/{$pending->id}/approve", [], authHeaders('developer'))
         ->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// Approval notification mail
-// ---------------------------------------------------------------------------
 
 it('sends a registration-approved mail when approving a pending user', function () {
     config(['mail.default' => 'smtp']);

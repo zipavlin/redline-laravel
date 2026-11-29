@@ -8,10 +8,6 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helper - create a report owned by a fixed reporter user.
-// ---------------------------------------------------------------------------
-
 function createReportForComment(): array
 {
     $user = app(User::class)->firstOrCreate(
@@ -29,10 +25,6 @@ function createReportForComment(): array
 
     return $report->toArray();
 }
-
-// ---------------------------------------------------------------------------
-// Happy path
-// ---------------------------------------------------------------------------
 
 it('returns 201 with the new comment on a valid request', function () {
     $report = createReportForComment();
@@ -86,20 +78,12 @@ it('allows reporter role to comment', function () {
         ->assertStatus(201);
 });
 
-// ---------------------------------------------------------------------------
-// Not found
-// ---------------------------------------------------------------------------
-
 it('returns 404 when the report does not exist', function () {
     $this->postJson('/redline/api/report/NONEXISTENT/comment', [
         'body' => 'Test.',
     ], authHeaders('developer'))
         ->assertStatus(404);
 });
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
 
 it('returns 422 when body is missing', function () {
     $report = createReportForComment();
@@ -109,10 +93,6 @@ it('returns 422 when body is missing', function () {
         ->assertJsonValidationErrors(['body']);
 });
 
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------
-
 it('denies the request with 403 and the error marker when no token is provided', function () {
     $report = createReportForComment();
 
@@ -120,10 +100,6 @@ it('denies the request with 403 and the error marker when no token is provided',
         ->assertStatus(403)
         ->assertJson(['error' => 'unauthenticated']);
 });
-
-// ---------------------------------------------------------------------------
-// Comment update - author-only body edits
-// ---------------------------------------------------------------------------
 
 it('allows the comment author to update the comment body', function () {
     $author = makeUser('reporter');
@@ -160,10 +136,6 @@ it('forbids editing someone elses comment body for another reporter, a developer
         )->assertStatus(403);
     }
 });
-
-// ---------------------------------------------------------------------------
-// Comment delete - owner or admin
-// ---------------------------------------------------------------------------
 
 it('allows the comment author to delete their own comment', function () {
     $author = makeUser('reporter');
@@ -235,24 +207,18 @@ it('returns 404 when the comment belongs to a different report than the URL pare
         'body' => 'Attached to report A.',
     ]);
 
-    // PATCH through the wrong parent report.
     $this->patchJson(
         "/redline/api/report/{$reportB['id']}/comment/{$comment->id}",
         ['body' => 'nope'],
         ['Authorization' => 'Bearer '.makeAuthToken($author)],
     )->assertStatus(404);
 
-    // DELETE through the wrong parent report.
     $this->deleteJson(
         "/redline/api/report/{$reportB['id']}/comment/{$comment->id}",
         [],
         ['Authorization' => 'Bearer '.makeAuthToken($author)],
     )->assertStatus(404);
 });
-
-// ---------------------------------------------------------------------------
-// Reach - comments ride their report
-// ---------------------------------------------------------------------------
 
 it('denies a guest the comments of another users report and allows its own', function () {
     $guest = makeUser('guest');

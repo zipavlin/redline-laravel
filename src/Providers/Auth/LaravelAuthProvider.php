@@ -9,11 +9,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Abilities;
 
 /**
- * Host-application session auth - the Laravel user IS the redline identity.
- *
- * Pair this with LaravelGuardProvider: the host app authenticates the user, the
- * widget exchanges that session for a redline JWT, and redline provisions a
- * matching user record on first sight.
+ * Host-application session auth: the Laravel user IS the redline identity,
+ * paired with LaravelGuardProvider (host session exchanged for a redline JWT).
  *
  * WARNING: the email is trusted as proof of identity. Anyone who can obtain a host
  * account with a given email inherits the matching redline identity, so do NOT pair
@@ -57,8 +54,7 @@ class LaravelAuthProvider extends AuthProvider implements Listable
     }
 
     /**
-     * The host app guard to resolve the user from. Override in a subclass to use a
-     * named guard without touching login().
+     * The host app guard to resolve the user from.
      *
      * NOTE: overriding this on only one of LaravelGuardProvider/LaravelAuthProvider
      * splits widget visibility from exchange identity - keep the two in sync.

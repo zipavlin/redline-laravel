@@ -17,12 +17,8 @@ use Zipavlin\Redline\Tests\TestCase;
 
 uses(TestCase::class)->in(__DIR__);
 
-// ---------------------------------------------------------------------------
-// Shared test helpers - available in every test file
-// ---------------------------------------------------------------------------
-
 /**
- * Minimal valid report payload for the new flat API format.
+ * Minimal valid report payload for the flat API format.
  */
 function makeReportData(array $overrides = []): array
 {
@@ -44,8 +40,7 @@ function makeReportData(array $overrides = []): array
 }
 
 /**
- * Create a user directly in the DB (bypassing auth provider).
- * Returns the user as an array.
+ * Create a user directly in the DB, bypassing the auth provider.
  */
 function makeUser(string $role = 'reporter'): array
 {
@@ -60,7 +55,7 @@ function makeUser(string $role = 'reporter'): array
 }
 
 /**
- * Issue a JWT for the given user array (must have id, role, name, email).
+ * Issue a JWT for a user array carrying id, role, name and email.
  */
 function makeAuthToken(array $user): string
 {
@@ -93,10 +88,8 @@ function authHeaders(string $role = 'developer'): array
 }
 
 /**
- * Create an approved user plus an `rlm_` MCP API token for it.
- *
- * Returns ["user" => User, "token" => plaintext-token]; the plaintext is what
- * a request would carry in the Authorization header.
+ * Create an approved user plus an `rlm_` token whose plaintext is returned for
+ * the Authorization header.
  */
 function makeApiToken(string $role = 'developer', array $overrides = []): array
 {
@@ -115,8 +108,7 @@ function makeApiToken(string $role = 'developer', array $overrides = []): array
 }
 
 /**
- * Mint an `rlm_` token for an existing user (the same format the API-token
- * path lookup accepts).
+ * Mint an `rlm_` token for an existing user.
  */
 function tokenFor(User $user, string $name = 'test token'): string
 {
@@ -139,8 +131,8 @@ function makeTokenOwner(): User
 }
 
 /**
- * A minimal valid JSON-RPC initialize request (legacy shape, no MCP headers -
- * enough to prove the route reached the MCP server machinery).
+ * A minimal JSON-RPC initialize request that proves the route reached the MCP
+ * server machinery.
  */
 function initializeMcpBody(): array
 {
@@ -153,8 +145,7 @@ function initializeMcpBody(): array
 }
 
 /**
- * Seed a real screenshot file (binary endpoint / size-gate tests) and return
- * only its file name.
+ * Seed a real screenshot file and return its file name.
  */
 function newScreenshotFilePath(): string
 {
@@ -166,9 +157,8 @@ function newScreenshotFilePath(): string
 }
 
 /**
- * An approved Redline user in the given role, usable as the caller behind a
- * synthetic MCP tool request (the counter keeps emails and names unique per
- * test run without depending on the DB increment behavior).
+ * An approved Redline user usable as the caller behind a synthetic MCP tool
+ * request; the counter keeps emails unique without relying on DB increments.
  */
 function makeMcpCallerUser(string $role = 'developer'): User
 {
@@ -183,8 +173,8 @@ function makeMcpCallerUser(string $role = 'developer'): User
 }
 
 /**
- * A report created through the standard payload, attributed to `$author`
- * when given (attribute_id stays NULL otherwise).
+ * A report created from the standard payload, authored by `$author` when
+ * given (NULL otherwise).
  */
 function createMcpReport(?User $author = null, array $overrides = []): Report
 {
@@ -196,10 +186,9 @@ function createMcpReport(?User $author = null, array $overrides = []): Report
 }
 
 /**
- * Run an MCP tool's public handle() the way the MCP invoker does: a
- * Laravel\Mcp\Request carrying the tool arguments, and an incoming HTTP
- * request whose user resolver is the authenticated caller ($user = null
- * covers the no-auth path the wire can never reach).
+ * Run an MCP tool's handle() the way the MCP invoker does, with the
+ * authenticated caller as the request's user resolver ($user = null covers the
+ * no-auth path the wire can never reach).
  */
 function mcpToolRun(string $toolClass, array $arguments = [], ?User $user = null): McpResponse
 {
@@ -228,9 +217,8 @@ function mcpToolPayload(McpResponse $response): array
 }
 
 /**
- * One POST of tools/list against the real MCP endpoint, with the current
- * config state live - proving the merge is read at serve time, not baked
- * into boot.
+ * One POST of tools/list against the real MCP endpoint, reading the current
+ * config live - proving the merge happens at serve time, not at boot.
  *
  * @return array<int, string>
  */
@@ -254,7 +242,7 @@ function mcpToolsListed(): array
 }
 
 /**
- * Delete all report and user records (schema is fresh per test, but kept for clarity).
+ * Delete all report and user records.
  */
 function cleanDatabaseStorage(): void
 {

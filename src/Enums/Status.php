@@ -11,7 +11,7 @@ enum Status: string
     case DONE = 'done';
 
     /**
-     * Statuses where work is still needed.
+     * Open: work is still needed.
      *
      * @return self[]
      */
@@ -21,7 +21,7 @@ enum Status: string
     }
 
     /**
-     * Statuses that are probably done.
+     * Closed: no work left.
      *
      * @return self[]
      */
@@ -31,8 +31,6 @@ enum Status: string
     }
 
     /**
-     * All backing values, e.g. for validation.
-     *
      * @return string[]
      */
     public static function values(): array
@@ -41,8 +39,6 @@ enum Status: string
     }
 
     /**
-     * Backing values of the "open" group.
-     *
      * @return string[]
      */
     public static function openValues(): array
@@ -51,8 +47,6 @@ enum Status: string
     }
 
     /**
-     * Backing values of the "closed" group.
-     *
      * @return string[]
      */
     public static function closedValues(): array
@@ -61,8 +55,6 @@ enum Status: string
     }
 
     /**
-     * Whether the lifecycle permits moving directly from this status to $to.
-     *
      * The chain is bidirectional and only adjacent steps are allowed, except
      * that `progress` may be skipped (noticed <-> resolved):
      *

@@ -23,8 +23,7 @@ function abilityTestUser(string $role = 'reporter', string $status = 'approved',
 /*
  * The identities the facade must answer for, and the operations each one may
  * run on anything (`all`), on any existing row (`rows`), or only on its own
- * rows (`own`). The matrix is the behaviour that existed before the map,
- * written out independently of it.
+ * rows (`own`). Written out independently of the implementation.
  */
 dataset('identities', [
     'approved reporter' => ['reporter', 'approved', [

@@ -2,11 +2,7 @@
 
 namespace Zipavlin\Redline\Http\Query;
 
-/**
- * A validated, schema-checked query - the output of ResourceQuery::parse().
- * Everything in here has already passed whitelist validation; applying it
- * (ResourceQuery::builder()/aggregate()) assumes so and does no further checking.
- */
+/** A validated query from ResourceQuery::parse(); applying it does no further checking. */
 final class ParsedQuery
 {
     /**

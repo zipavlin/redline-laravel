@@ -27,9 +27,7 @@ function systemWithAgent(): array
 
 /**
  * Every write-response shape of ReportController, keyed by endpoint - the
- * projection must agree on all of them. $status is the caller's legal target
- * from the report's current status (a reporter off `new` has none; off
- * `noticed` its target is progress).
+ * projection must agree on all of them.
  */
 function reportPatchShapes(string $id, string $status = 'noticed'): array
 {
@@ -53,10 +51,6 @@ function fileReport(array $author, array $overrides = []): array
         ->assertStatus(201)
         ->json();
 }
-
-// ---------------------------------------------------------------------------
-// Developer write responses carry system through the projection
-// ---------------------------------------------------------------------------
 
 it('gives a developer system data in the create response with user_agent stripped', function () {
     $body = fileReport(makeUser('developer'));
@@ -83,10 +77,6 @@ it('gives a developer system data in every patch response shape with user_agent 
     }
 });
 
-// ---------------------------------------------------------------------------
-// A reporter receives no system key from any endpoint
-// ---------------------------------------------------------------------------
-
 it('gives a reporter no system key from the create response', function () {
     $body = fileReport(makeUser('reporter'));
 
@@ -112,10 +102,6 @@ it('gives a reporter no system key from any patch response shape', function () {
     }
 });
 
-// ---------------------------------------------------------------------------
-// The strip is read-side, not a delete
-// ---------------------------------------------------------------------------
-
 it('keeps user_agent in storage while stripping it from responses', function () {
     $body = fileReport(makeUser('developer'));
 
@@ -140,10 +126,6 @@ it('omits a browser section emptied by the user_agent strip', function () {
     expect($first['system'])->toBeNull()
         ->and($second['system'])->toBe(['os' => ['name' => 'macOS']]);
 });
-
-// ---------------------------------------------------------------------------
-// Tampered rows: null, never a 500
-// ---------------------------------------------------------------------------
 
 it('yields null rather than a 500 for a tampered scalar system row', function () {
     $developer = makeUser('developer');
@@ -192,10 +174,6 @@ it('yields null rather than a 500 for a tampered scalar browser section', functi
     expect($read['system'])->toBe(['browser' => 'tampered-scalar'])
         ->and($patch['system'])->toBe(['browser' => 'tampered-scalar']);
 });
-
-// ---------------------------------------------------------------------------
-// No system data: null, never an empty object
-// ---------------------------------------------------------------------------
 
 it('serialises system as null never an empty object for a developer include', function () {
     $body = fileReport(makeUser('developer'), ['system' => null]);

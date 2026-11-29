@@ -5,9 +5,6 @@ namespace Zipavlin\Redline\Exceptions;
 use Zipavlin\Redline\Enums\Status;
 
 /**
- * A status transition the lifecycle chain and the caller's role both reject
- * (403 on HTTP).
- *
  * HTTP sends the fixed vocabulary (`Invalid status transition.`, see
  * ForbiddenAction); the MCP surface reports the role's allowed targets as an
  * actionable alternative list through actionableMessage(), since a tool caller

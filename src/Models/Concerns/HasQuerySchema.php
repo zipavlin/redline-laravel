@@ -7,11 +7,8 @@ use Zipavlin\Redline\Http\Query\QuerySchema;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
 
 /**
- * Opts a model into the Redline query grammar. The model declares its
- * whitelist via querySchema(); resourceQuery() is the entry point controllers
- * use to parse/apply/execute it - e.g.
- *
- *   Report::resourceQuery($request)->use(QueryCapability::INCLUDE)->parse();
+ * Opts a model into the Redline query grammar; the model declares its whitelist
+ * via querySchema().
  */
 trait HasQuerySchema
 {

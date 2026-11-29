@@ -2,8 +2,8 @@
 
 use Zipavlin\Redline\Providers\Auth\OpenAuthProvider;
 
-// Contract tests for the base AuthProvider login path, exercised through the
-// simplest concrete provider (OpenAuthProvider).
+// Base AuthProvider login contract, exercised through the simplest concrete
+// provider (OpenAuthProvider).
 
 it('rejects an empty email with a 422 error', function () {
     $result = (new OpenAuthProvider)->login(['email' => '', 'password' => 'x']);

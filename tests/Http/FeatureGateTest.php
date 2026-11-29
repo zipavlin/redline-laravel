@@ -7,10 +7,6 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helper - create a report to attach feature-gated actions to.
-// ---------------------------------------------------------------------------
-
 function createReportForFeatureGate(): array
 {
     $user = app(User::class)->firstOrCreate(
@@ -28,10 +24,6 @@ function createReportForFeatureGate(): array
 
     return $report->toArray();
 }
-
-// ---------------------------------------------------------------------------
-// Gate on the cheapest enabled/disabled call site: comment store.
-// ---------------------------------------------------------------------------
 
 it('answers 403 for an endpoint whose feature is not enabled', function () {
     config(['redline.features' => ['screenshots']]);

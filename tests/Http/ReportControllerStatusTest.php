@@ -8,14 +8,7 @@ beforeEach(function () {
     ensureRedlineDirectories();
 });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a report with the given status. Defaults to being owned by a shared
- * developer user (owner identity is irrelevant for developer/admin callers).
- */
+/** Create a report with the given status, owned by a shared developer by default (owner identity is irrelevant for developer/admin callers). */
 function createReportForStatus(string $status = 'new', ?string $userId = null): string
 {
     if ($userId === null) {
@@ -46,10 +39,6 @@ function reporterOwning(string $status): array
 
     return [$id, ['Authorization' => 'Bearer '.makeAuthToken($user)]];
 }
-
-// ---------------------------------------------------------------------------
-// Developer - valid transitions along the chain
-// ---------------------------------------------------------------------------
 
 it('lets a developer move new -> noticed', function () {
     $id = createReportForStatus('new');
@@ -106,10 +95,6 @@ it('lets an admin change status', function () {
         ->assertStatus(200);
 });
 
-// ---------------------------------------------------------------------------
-// Developer - forbidden transitions
-// ---------------------------------------------------------------------------
-
 it('forbids a developer from skipping straight from new to progress', function () {
     $id = createReportForStatus('new');
 
@@ -137,10 +122,6 @@ it('forbids a developer from confirming (done) - that is the reporter action', f
     $this->patchJson("/redline/api/report/{$id}/status", ['status' => 'done'], authHeaders('developer'))
         ->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// Reporter - verify-fix loop on their own report
-// ---------------------------------------------------------------------------
 
 it('lets a report owner confirm resolved -> done', function () {
     [$id, $headers] = reporterOwning('resolved');
@@ -190,10 +171,6 @@ it('forbids a guest from setting status even on its own report', function () {
     expect(app(Report::class)->find($id)->status)->toBe('new');
 });
 
-// ---------------------------------------------------------------------------
-// Not found / validation
-// ---------------------------------------------------------------------------
-
 it('returns 404 when the report ID does not exist', function () {
     $this->patchJson('/redline/api/report/NONEXISTENT_ID/status', ['status' => 'resolved'], authHeaders('developer'))
         ->assertStatus(404);
@@ -214,10 +191,6 @@ it('returns 422 when status is not a valid value', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['status']);
 });
-
-// ---------------------------------------------------------------------------
-// Accept side effect - auto-assign the acting user (noticed -> progress only)
-// ---------------------------------------------------------------------------
 
 it('auto-assigns the developer who accepts a report (noticed -> progress)', function () {
     $author = makeUser('reporter');

@@ -9,9 +9,9 @@ use Zipavlin\Redline\Support\ComposerScripts;
 use Zipavlin\Redline\Support\UpdateMarker;
 
 /**
- * redline:update upgrades an already-installed Redline: it runs only the package
- * migrations still pending, re-publishes the built assets, and handles the
- * optional config/mail re-publishes without clobbering host edits.
+ * redline:update upgrades an installed Redline: it runs only the pending
+ * package migrations, re-publishes the assets, and re-publishes config/mail
+ * only when asked, without clobbering host edits.
  */
 afterEach(function () {
     $assets = public_path('vendor/redline');
@@ -279,10 +279,6 @@ it('reports the missing composer hook in dry-run mode', function () {
         ->expectsOutputToContain('The composer post-autoload-dump hook is missing')
         ->assertExitCode(0);
 });
-
-// ---------------------------------------------------------------------------
-// Feature state awareness
-// ---------------------------------------------------------------------------
 
 it('prints the enabled feature state in dry-run and the post-update summary', function () {
     config(['redline.features' => ['videos', 'comments']]);

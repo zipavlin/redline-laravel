@@ -6,15 +6,12 @@ use Zipavlin\Redline\Models\Report;
 
 /**
  * The real wire path for MCP tools: a POST to {redline.path}/api/mcp with an
- * `rlm_` bearer, JSON-RPC tools/call resolved by laravel/mcp's own machinery
- * (ToolInvoker -> Container::call([$tool, 'handle']), binding the incoming
- * HTTP request and the JSON-RPC request from the container). The hand-built
- * mcpToolRun() helper exercises handle() directly; this proves the container
- * resolution itself - the silent-failure shape (every tool answering "No
- * authenticated Redline user") cannot hide here.
+ * `rlm_` bearer, JSON-RPC tools/call resolved by laravel/mcp's own machinery.
+ * The hand-built mcpToolRun() helper calls handle() directly; this proves the
+ * container resolution itself, where the silent-failure shape (every tool
+ * answering "No authenticated Redline user") cannot hide.
  *
- * Coordinate source: contracts/mcp.md section 3; JSON-RPC shape matches the
- * initializeMcpBody() helper used for the handshake.
+ * Coordinate source: contracts/mcp.md section 3.
  */
 it('the wire tools/list advertises the model-first tool names', function () {
     $token = makeApiToken()['token'];

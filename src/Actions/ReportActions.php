@@ -30,24 +30,17 @@ use Zipavlin\Redline\Support\SafeLog;
 use Zipavlin\Redline\Support\SystemData;
 
 /**
- * THE report read+write path, shared by the HTTP controllers and the MCP tools
- *
- * The class is HTTP-agnostic: it never calls abort() directly. Failures come
- * back as package domain exceptions (see the Exceptions namespace) or Laravel
- * ValidationException, which the redline API group renders to today's
- * 403/404/422 envelopes and a tool maps to an actionable error message.
+ * The report read+write path, shared by the HTTP controllers and the MCP tools;
+ * failures are package exceptions the framework renders as 403/404/422 and a
+ * tool maps to an actionable error.
  */
 class ReportActions extends Action
 {
     public function __construct(private readonly StorageProvider $storage) {}
 
     /**
-     * The grammar-driven collection read (HTTP GET /report, MCP report_list):
-     * paginated / sorted / filtered, shaped by `include[]`. A role whose list
-     * cell is `own` (the guest) sees only its own reports; every other role
-     * sees all of them unless `filter[mine]=1` is sent. The caller's user is
-     * read from the request itself - MCP tools pass a synthetic request
-     * carrying their authenticated caller (see Mcp\Concerns\CanBuildQueryRequests).
+     * The grammar-driven collection read; a role whose list cell is `own` sees
+     * only its own reports.
      */
     public function list(Request $request): array
     {
@@ -60,8 +53,7 @@ class ReportActions extends Action
     }
 
     /**
-     * The aggregate read (HTTP GET /report/aggregate). `filter[...]` scopes
-     * which rows the aggregate is computed over.
+     * The aggregate read; `filter[...]` scopes which rows it is computed over.
      */
     public function aggregate(Request $request): array
     {
@@ -74,10 +66,10 @@ class ReportActions extends Action
     }
 
     /**
-     * A collection read's base filter: when the caller's list cell is `own`
-     * its rows are scoped through the grammar's existing mine filter, so HTTP
-     * and MCP cannot diverge. The grammar's own `mine` resolver enforces the
-     * same author predicate, so a caller-sent mine variant cannot widen it.
+     * When the caller's list cell is `own`, scopes rows through the grammar's
+     * existing mine filter so HTTP and MCP cannot diverge; the grammar's own
+     * resolver enforces the same predicate, so a caller-sent variant cannot
+     * widen it.
      */
     private function scopedRequest(Request $request): Request
     {
@@ -92,13 +84,9 @@ class ReportActions extends Action
     }
 
     /**
-     * A single report shaped by `include[]` (HTTP GET /report/{report}). Pure
-     * read: `system` is developer-only and has `browser.user_agent` stripped
-     * regardless of role. The HTTP endpoint's new -> noticed auto-acknowledge
-     * is NOT part of this method - each surface keeps its guard and calls
-     * updateStatus() itself (ReportController::show, the report_get tool), and
-     * show() runs includeQuery() first so the read is validated before the
-     * write.
+     * A single report shaped by `include[]`; `system` is developer-only and
+     * always has `browser.user_agent` stripped. The new -> noticed
+     * auto-acknowledge is each surface's own job, not this read's.
      */
     public function get(Request $request, Report $report): array
     {
@@ -106,11 +94,8 @@ class ReportActions extends Action
     }
 
     /**
-     * The VIEW gate plus the parsed `include[]` query of a single-report read,
-     * on its own so a caller that mutates AROUND the read can validate the read
-     * FIRST: ReportController::show acknowledges a new report, and a request
-     * that is refused or 422s on `include[]` must never leave that write
-     * behind.
+     * The VIEW gate plus the parsed `include[]` of a single-report read, split
+     * out so a caller that mutates around the read validates the read first.
      */
     public function includeQuery(Request $request, User $user, Report $report): ResourceQuery
     {
@@ -122,7 +107,7 @@ class ReportActions extends Action
     }
 
     /**
-     * File a new report (HTTP POST /report and MCP report_create).
+     * Files a new report; shared by the HTTP endpoint and MCP report_create.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -175,34 +160,13 @@ class ReportActions extends Action
     }
 
     /**
-     * The backend's own `server` section: resolved from the report's own url,
-     * never from the current request - an MCP report_create request is
-     * synthetic, so its Host header is the client's, not the reported page's.
-     * app.url declares the app's host; the guard compares hosts only (ports
-     * ignored - localhost:8000 and localhost are the same app) before any
-     * route matching, so a relative or malformed url - `url` validation is
-     * only a string cap - never reaches Request::create(), and so does an
-     * unset or unparseable app.url.
-     *
-     * The section is omitted - never filled with nulls - when the url
-     * resolves to nothing, to a fallback route, to a closure action, to a
-     * foreign host or to a non-GET method (the reported thing is a page), and
-     * when app.url is unset or unparseable. An invokable controller stores
-     * `Class@__invoke`; an unnamed route stores the controller alone - a key
-     * with no value is absent, not null. `route_parameters` holds the route's
-     * `name => value` parameter map, `none` when no parameter has a value, and
-     * the route's default where an optional segment is absent.
-     *
-     * Written after sanitising so its three server-authored values stay
-     * outside the client-content byte cap: re-sanitising could evict client
-     * sections to make room, which the ownership rule forbids.
-     *
-     * Anything the derivation throws (a parse_url ValueError, a
-     * Request::create BadRequestException) means omit, never fail the report:
-     * the outer catch logs one warning naming only the exception class
-     * (constant per request, no client input) and omits. The named catches
-     * inside are the documented silent misses (no page identity), distinct
-     * from a resolver that stopped working.
+     * The backend's own `server` section, resolved from the report's url rather
+     * than the request: an MCP report_create request carries the client's Host,
+     * not the reported page's. It is omitted - never filled with nulls - unless
+     * the url resolves to a GET route on the app host; empty keys are dropped.
+     * Written after sanitising so its three values stay outside the client
+     * content byte cap, and any derivation failure omits rather than failing
+     * the report.
      */
     private function serverSection(string $url): ?array
     {
@@ -255,8 +219,7 @@ class ReportActions extends Action
     }
 
     /**
-     * Rewrite a report's body (HTTP PATCH /report/{report}). Author only -
-     * developers/admins must not rewrite someone else's body.
+     * Rewrites a report's body; author only.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -273,17 +236,10 @@ class ReportActions extends Action
     }
 
     /**
-     * Move a report along the status lifecycle (HTTP PATCH
-     * /report/{report}/status and MCP report_update_status).
+     * Moves a report to another status and assigns its acceptor on a transition.
      *
-     * Two layers, in a fixed order shared by both surfaces: the `set_status`
-     * cell (who may attempt a change), status validation (422), then the named
-     * target set intersected with the lifecycle chain (403), then - with the
-     * previous status captured BEFORE the update - the Commit side effect.
-     *
-     * A null caller is refused by the cell check rather than by a type error,
-     * so a surface that resolves its caller through the sealed resolver can
-     * call this directly.
+     * The previous status is read before the update: the acceptor assignment
+     * needs the old value.
      *
      * @param  mixed  $statusValue  the raw wire value: untrusted, so its
      *                              validation stays here (a 422, not a type error)
@@ -314,10 +270,8 @@ class ReportActions extends Action
     }
 
     /**
-     * Set the priority (HTTP PATCH /report/{report}/priority). The
-     * `assign_priority` cell lets owners and developers through. Unlike status
-     * there is no transition graph - any of the four levels is settable at any
-     * time.
+     * Sets the priority; unlike status there is no transition graph, so any
+     * level is settable at any time.
      */
     public function updatePriority(Report $report, User $user, Request $request): Report
     {
@@ -335,11 +289,8 @@ class ReportActions extends Action
     }
 
     /**
-     * Set or clear the triage deadline (HTTP PATCH /report/{report}/due_at).
-     * The field is `present` (an absent key is a 422) but `nullable`: a
-     * timestamp sets the deadline, an explicit `null` clears it. Any accepted
-     * RFC3339 offset is normalized to UTC before it touches storage, so the
-     * client's local wall clock is only ever a wire format.
+     * Sets or clears the deadline: `present` but nullable, with any accepted
+     * RFC3339 offset normalised to UTC before it touches storage.
      */
     public function updateDueAt(Report $report, User $user, Request $request): Report
     {
@@ -357,7 +308,7 @@ class ReportActions extends Action
     }
 
     /**
-     * Relocate the pin (HTTP POST /report/{report}/move). Own or developer+.
+     * Relocates the pin; own or developer+.
      */
     public function updatePin(Report $report, User $user, Request $request): Report
     {
@@ -379,8 +330,7 @@ class ReportActions extends Action
     }
 
     /**
-     * Delete a report and its associated media files (member rows cascade in
-     * the database). Own or admin.
+     * Deletes a report and its media files; member rows cascade in the database.
      */
     public function delete(Report $report, User $user): void
     {
@@ -395,10 +345,7 @@ class ReportActions extends Action
     }
 
     /**
-     * The POST /report validation rule set. On HTTP these run through the
-     * error bag exactly as `$request->validate()` did; MCP turns the same
-     * ValidationException into an actionable 422-equivalent (contract section
-     * 4).
+     * The POST /report rule set; MCP maps the same ValidationException to its own error.
      *
      * @return array<string, mixed>
      */
@@ -436,9 +383,8 @@ class ReportActions extends Action
     }
 
     /**
-     * Parse an accepted RFC3339-style timestamp into the UTC instant stored in
-     * the deadline column. A null passes straight through so "clear" stays a
-     * no-op.
+     * Parses an accepted timestamp into the UTC instant stored in the deadline
+     * column; null passes through so "clear" stays a no-op.
      */
     public static function parseDueAt(mixed $dueAt): ?Carbon
     {
@@ -446,11 +392,9 @@ class ReportActions extends Action
     }
 
     /**
-     * The developer Claim action (`noticed -> progress`) records the acting
-     * user as a collaborator so the board shows who picked the report up. The
-     * author is never a member and an ineligible (pending/guest) actor is
-     * skipped; the assignment is best-effort and must never fail the status
-     * change it accompanies.
+     * The developer Claim action (noticed -> progress) records the actor as a
+     * collaborator so the board shows who picked the report up. The author is
+     * never a member and the assignment must never fail the status change.
      */
     private function assignAcceptor(Report $report, Status $previous, Status $target, User $user): void
     {
@@ -470,10 +414,8 @@ class ReportActions extends Action
     }
 
     /**
-     * Email developers/admins (except the reporter) that a new report was
-     * filed. Users who opted out via their notify_new_reports preference are
-     * skipped. No-op unless a mailer is configured; failures are swallowed (see
-     * RedlineServiceProvider::mail()).
+     * Emails developers/admins (except the reporter) that a new report was
+     * filed, skipping users who opted out; failures are swallowed.
      */
     private function notifyNewReport(Report $report, User $reporter): void
     {

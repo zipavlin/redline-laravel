@@ -8,19 +8,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Zipavlin\Redline\Support\Origin;
 
 /**
- * Package-owned double-submit CSRF protection for cookie-authenticated requests.
+ * Package-owned double-submit CSRF for cookie-authenticated requests.
  *
- * Runs AFTER RedlineApiAuth inside the protected route group. When the request
- * was authenticated via the redline_token cookie (redline_auth_source === 'cookie')
- * and the method mutates state (POST/PATCH/DELETE/PUT):
- *
- *   - the non-HttpOnly `redline_csrf` cookie must be echoed back in the
- *     X-Redline-CSRF header (constant-time comparison), otherwise 419;
- *   - an Origin header, when present, must match the request's scheme+host or
- *     redline.auth.allowed_origins, otherwise 403 (defense-in-depth).
- *
- * Bearer-authenticated requests and safe methods (GET/HEAD/OPTIONS) pass
- * through untouched.
+ * Runs after RedlineApiAuth. A cookie-authenticated state-changing request must
+ * echo the non-HttpOnly `redline_csrf` cookie in the X-Redline-CSRF header
+ * (constant-time comparison, otherwise 419), and an Origin header, when
+ * present, must match the request's scheme+host or redline.auth.allowed_origins
+ * (403, defense-in-depth). Bearer-authenticated and safe methods pass through.
  */
 class RedlineCsrf
 {

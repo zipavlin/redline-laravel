@@ -4,7 +4,6 @@ use Illuminate\Support\Carbon;
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
-use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
 
 beforeEach(fn () => ensureRedlineDirectories());
@@ -19,10 +18,6 @@ function makeReport(array $user, array $overrides = []): array
         'status' => 'new',
     ], $overrides))->toArray();
 }
-
-// ---------------------------------------------------------------------------
-// Auth: me / refresh
-// ---------------------------------------------------------------------------
 
 it('auth/me returns the authenticated user and answers user null without any credentials', function () {
     $user = makeUser('developer');
@@ -54,11 +49,6 @@ it('auth/refresh issues a fresh token for the current user', function () {
         ->and($cookie->getValue())->toBeString()->not->toBeEmpty();
 });
 
-// ---------------------------------------------------------------------------
-// The caller's own report tallies - was GET user/stats (deleted in Pass 2),
-// now the grammar expresses it as /report/aggregate + filter[mine].
-// ---------------------------------------------------------------------------
-
 it('a caller can tally their own reports by status group via report/aggregate + filter[mine]', function () {
     $user = makeUser('reporter');
     makeReport($user, ['status' => 'new']);
@@ -73,10 +63,6 @@ it('a caller can tally their own reports by status group via report/aggregate + 
 
     expect($body['status']['count'])->toBe(['unresolved' => 1, 'resolved' => 2]);
 });
-
-// ---------------------------------------------------------------------------
-// report show
-// ---------------------------------------------------------------------------
 
 it('report show auto-transitions new -> noticed for a developer', function () {
     $reporter = makeUser('reporter');
@@ -161,34 +147,22 @@ it('report show returns full screenshot, video and comments objects via bare inc
         ->and($body['comments'][0]['author'])->toBe(['id' => $reporter['id'], 'name' => $reporter['name']]);
 });
 
-// ---------------------------------------------------------------------------
-// report update - ownership gate
-// ---------------------------------------------------------------------------
-
 it('report update is allowed for the owner, forbidden for another reporter, a developer and an admin', function () {
     $owner = makeUser('reporter');
     $report = makeReport($owner);
 
-    // Owner can edit their own body.
     $this->patchJson("/redline/api/report/{$report['id']}", ['body' => 'edited by owner'],
         ['Authorization' => 'Bearer '.makeAuthToken($owner)])->assertStatus(200);
 
-    // Another reporter cannot.
     $this->patchJson("/redline/api/report/{$report['id']}", ['body' => 'hijack'], authHeaders('reporter'))
         ->assertStatus(403);
 
-    // A developer cannot edit someone else's body.
     $this->patchJson("/redline/api/report/{$report['id']}", ['body' => 'edited by dev'], authHeaders('developer'))
         ->assertStatus(403);
 
-    // An admin cannot either.
     $this->patchJson("/redline/api/report/{$report['id']}", ['body' => 'edited by admin'], authHeaders('admin'))
         ->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// report move
-// ---------------------------------------------------------------------------
 
 it('report move relocates the pin and validates coordinates', function () {
     $reporter = makeUser('reporter');
@@ -198,14 +172,9 @@ it('report move relocates the pin and validates coordinates', function () {
     $this->postJson("/redline/api/report/{$report['id']}/move", ['x' => 12.5, 'y' => 34.0], $dev)
         ->assertStatus(200);
 
-    // Missing coordinates -> 422.
     $this->postJson("/redline/api/report/{$report['id']}/move", ['x' => 12.5], $dev)
         ->assertStatus(422);
 });
-
-// ---------------------------------------------------------------------------
-// report due date
-// ---------------------------------------------------------------------------
 
 it('report due_at endpoint sets and clears the deadline', function () {
     $reporter = makeUser('reporter');
@@ -222,10 +191,6 @@ it('report due_at endpoint sets and clears the deadline', function () {
         ->assertStatus(200)
         ->assertJsonPath('due_at', null);
 });
-
-// ---------------------------------------------------------------------------
-// dashboard filters + aggregate
-// ---------------------------------------------------------------------------
 
 it('dashboard list filters by comments:exists', function () {
     $reporter = makeUser('reporter');
@@ -256,7 +221,6 @@ it('report aggregate groups by location (broken down by status) and lists distin
     expect($all['location']['count'])->toHaveCount(2)
         ->and(collect($all['author']['unique'])->pluck('id'))->toContain($alice['id'], $bob['id']);
 
-    // filter[mine] scopes the breakdown to the caller's own reports.
     $mine = $this->getJson(
         '/redline/api/report/aggregate?aggregate[location:count]&group_by[]=status&filter[mine]=1',
         ['Authorization' => 'Bearer '.makeAuthToken($alice)]

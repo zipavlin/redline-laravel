@@ -3,18 +3,9 @@
 namespace Zipavlin\Redline\Commands\Concerns;
 
 /**
- * The agent preset table - the ONE source of truth for the `redline:mcp`
- * command's agent choices: every preset's human label, its copy-paste
- * instruction block and (when the setup lives in a file) a pointer to that
- * file. The wizard's agent select, the non-interactive create path and the
- * tests all read from here, so the printed instructions cannot drift apart.
- *
- * Blocks are templates with two placeholders, both replaced at render time:
- * `{url}` becomes the MCP endpoint (endpointUrl()) and `{token}` always
- * becomes the real plaintext - the one-time reveal. Nothing that needs a real
- * token ever renders a literal `rlm_xxx...` stand-in, and each block's
- * non-placeholder text follows that client's documented remote-MCP config
- * shape (verified 2026-10).
+ * The one source of truth for the `redline:mcp` agent presets: each block is
+ * that client's documented remote-MCP config, with `{url}` and `{token}`
+ * replaced at render time by the real endpoint and the one-time plaintext.
  */
 trait AgentInstructions
 {
@@ -189,8 +180,8 @@ TXT,
     }
 
     /**
-     * The wizard's `Other` choice: not a known agent - a generic mcpServers
-     * block plus an Authorization-header note the operator adapts by hand.
+     * The wizard's `Other` choice: a generic mcpServers block the operator
+     * adapts by hand.
      */
     public static function genericPreset(): array
     {
@@ -213,9 +204,6 @@ JSON,
         ];
     }
 
-    /**
-     * Human agent label for a known slug; null for anything else.
-     */
     public static function agentLabelFor(string $slug): ?string
     {
         return self::agentPresets()[$slug]['label'] ?? null;
@@ -233,10 +221,6 @@ JSON,
         return ($base === '' ? '<YOUR-APP-URL>' : $base).'/'.($path ?: 'redline').'/api/mcp';
     }
 
-    /**
-     * One preset's final output block: the template with the real endpoint and
-     * plaintext inline in its placeholders.
-     */
     public static function renderBlock(array $preset, string $endpoint, string $plaintext): string
     {
         return str_replace(['{url}', '{token}'], [$endpoint, $plaintext], $preset['block']);

@@ -4,17 +4,16 @@ use Illuminate\Support\Facades\Route;
 use Zipavlin\Redline\RedlineServiceProvider;
 
 /**
- * Boot-level wiring (M-2): TestCase::bootRedlineForTests() reproduces the service
- * provider's non-console wiring by hand, so nothing else in the suite exercises the
- * real RedlineServiceProvider::boot() branches. This boots a fresh application with
+ * TestCase::bootRedlineForTests() reproduces the service provider's non-console
+ * wiring by hand, so nothing else in the suite exercises the real
+ * RedlineServiceProvider::boot() branches. This boots a fresh application with
  * APP_RUNNING_IN_CONSOLE=0 so those branches run for real.
  *
  * Application::runningInConsole() reads the APP_RUNNING_IN_CONSOLE env var, and
- * Illuminate\Support\Env re-reads it live rather than caching the value. The var is
- * set on every channel Env can read - putenv, $_ENV and $_SERVER - because
- * Testbench toggles the putenv adapter per app creation/termination, so which
- * adapters a read consults depends on process history; the $_ENV/$_SERVER
- * superglobal channels are always live.
+ * Illuminate\Support\Env re-reads it live rather than caching it. The var is set
+ * on every channel Env can read - putenv, $_ENV and $_SERVER - because Testbench
+ * toggles the putenv adapter per app creation/termination, so which adapters a
+ * read consults depends on process history; the superglobals are always live.
  */
 it('loads the real routes through the service provider when not running in console', function () {
     $previousPutenv = getenv('APP_RUNNING_IN_CONSOLE');
@@ -52,10 +51,6 @@ it('loads the real routes through the service provider when not running in conso
         $this->refreshApplication();
     }
 });
-
-// ---------------------------------------------------------------------------
-// Feature config validation
-// ---------------------------------------------------------------------------
 
 it('fails fast at register when redline.features contains an unknown value', function () {
     config(['redline.features' => ['screenshots', 'tupo']]);

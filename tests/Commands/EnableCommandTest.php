@@ -4,10 +4,10 @@ use Illuminate\Contracts\Console\Kernel;
 use Zipavlin\Redline\Commands\EnableCommand;
 
 /**
- * redline:enable reads the currently enabled features from config and writes
+ * redline:enable reads the enabled features from config and writes
  * REDLINE_FEATURES back to the host .env without touching unrelated lines.
- * The fixture .env is redirected through the envFilePath() seam, so the
- * skeleton's own environment file is never written.
+ * The fixture .env goes through the envFilePath() seam, so the skeleton's own
+ * environment file is never written.
  */
 beforeEach(function () {
     $this->envPath = storage_path('app/redline-enable-env-'.uniqid().'.env');
@@ -55,10 +55,6 @@ function enableCommandEnv(string $envPath, string $redlineFeatures = ''): void
     ]))."\n");
 }
 
-// ---------------------------------------------------------------------------
-// Listing
-// ---------------------------------------------------------------------------
-
 it('lists every feature with its state when called without arguments', function () {
     config(['redline.features' => ['comments']]);
 
@@ -71,10 +67,6 @@ it('lists every feature with its state when called without arguments', function 
         ->expectsOutputToContain('REDLINE_FEATURES')
         ->assertExitCode(0);
 });
-
-// ---------------------------------------------------------------------------
-// Enabling
-// ---------------------------------------------------------------------------
 
 it('enables a comma-separated list and preserves unrelated .env content', function () {
     fakeEnableCommand($this->envPath);
@@ -102,10 +94,6 @@ it('enables space-separated and repeated arguments', function () {
         ->assertExitCode(0);
 });
 
-// ---------------------------------------------------------------------------
-// Disabling
-// ---------------------------------------------------------------------------
-
 it('disables comma-separated features and keeps the rest', function () {
     fakeEnableCommand($this->envPath);
     enableCommandEnv($this->envPath, 'screenshots,videos,comments');
@@ -127,10 +115,6 @@ it('supports repeated --disable flags and writes an all-off bundle explicitly', 
 
     expect(file_get_contents($this->envPath))->toContain('REDLINE_FEATURES=');
 });
-
-// ---------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------
 
 it('fails with a clear error and writes nothing for an unknown feature name', function () {
     fakeEnableCommand($this->envPath);

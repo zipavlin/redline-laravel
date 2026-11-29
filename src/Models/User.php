@@ -51,9 +51,8 @@ class User extends Model
     ];
 
     /**
-     * A freshly inserted model has no column defaults loaded from the database,
-     * so seed the user-level flags here - every user payload must carry them.
-     * Both mirror the migration defaults (0011 `true`, 0012 `false`).
+     * A freshly inserted model carries no column defaults, and every user payload
+     * must carry these flags; both mirror the migration defaults.
      *
      * @var array<string, mixed>
      */
@@ -96,8 +95,7 @@ class User extends Model
     }
 
     /**
-     * Membership eligibility through the seam's predicate: approved and
-     * non-guest. The query form is scopeWhereEligibleMember().
+     * Approved and non-guest; the query form is scopeWhereEligibleMember().
      */
     public function getIsEligibleMemberAttribute(): bool
     {
@@ -114,8 +112,8 @@ class User extends Model
     }
 
     /**
-     * Canonical storage and lookup form of an email address: trimmed and
-     * lowercased. A non-string collapses to null rather than reaching a query.
+     * Canonical form: trimmed and lowercased. A non-string collapses to null
+     * rather than reaching a query.
      */
     public static function normalizeEmail(mixed $email): ?string
     {
@@ -127,8 +125,8 @@ class User extends Model
     }
 
     /**
-     * Normalize on every write, so a case or whitespace variant can never squat
-     * an existing address and lookups compare against a single stored form.
+     * Normalize on every write, so a case or whitespace variant can never squat an
+     * existing address.
      */
     public function setEmailAttribute(mixed $value): void
     {
@@ -136,8 +134,8 @@ class User extends Model
     }
 
     /**
-     * Look users up by email, comparing case-insensitively so a row written
-     * before normalization still matches whoever owns it.
+     * Case-insensitive lookup, so a row written before normalization still matches
+     * whoever owns it.
      */
     public function scopeWhereEmail(Builder $query, mixed $email): Builder
     {
@@ -145,9 +143,8 @@ class User extends Model
     }
 
     /**
-     * Constrain a query to rows whose `eligible-member` accessor is true:
-     * `status = approved` and any role but `guest`. The query form of
-     * getIsEligibleMemberAttribute() (see it for the rule).
+     * Constrain a query to approved non-guest rows; the query form of
+     * getIsEligibleMemberAttribute().
      *
      * @param  Builder<self>  $query
      */
@@ -159,13 +156,11 @@ class User extends Model
 
     protected static function booted(): void
     {
-        // The single choke point for password-epoch advancement: an UPDATE in
-        // which the password column changed IS a password change, whichever
-        // path wrote it (self/admin reset-password, redline:user --edit,
-        // first registration update). API tokens snapshot this value at
-        // creation, so the increment alone invalidates every older token.
-        // Logout and bumpTokenVersion() save without touching the password and
-        // must not - and do not - land here.
+        // The single choke point for password-epoch advancement: an UPDATE that
+        // changes the password column IS a password change, whichever path wrote
+        // it. Tokens snapshot this value, so the increment alone invalidates every
+        // older token. Logout and bumpTokenVersion() save without touching the
+        // password and must not land here.
         static::updating(function (self $user): void {
             if ($user->isDirty('password')) {
                 $user->password_epoch = (int) ($user->password_epoch ?? 0) + 1;
@@ -179,9 +174,8 @@ class User extends Model
     }
 
     /**
-     * Invalidate every JWT issued for this user by advancing token_version.
-     * Called on logout and password change. Set directly (not mass-assigned) so
-     * the increment is not subject to the model's fillable whitelist.
+     * Invalidate every JWT issued for this user. Set directly (not mass-assigned)
+     * so the increment is not subject to the fillable whitelist.
      */
     public function bumpTokenVersion(): void
     {
@@ -220,29 +214,24 @@ class User extends Model
 
     /**
      * The query grammar whitelist for the /user collection endpoint, whose list
-     * request is available to any authenticated user (writes and the other
-     * endpoints stay admin-gated).
+     * request is open to any authenticated user (writes and the other endpoints
+     * stay admin-gated).
      *
-     * SECURITY NOTE: this schema serves two contexts - its own endpoint (where
-     * email/role/status filtering is fine, and PII stays behind explicit
-     * include[]) AND relation-attribute delegation from sibling resources
-     * (`filter[author.name:like]` on the all-roles /report endpoint). Those are
-     * different trust levels. The delegating resource controls what it exposes
-     * via FilterField::$relatedFilters (Report allows only `name`), so declaring
-     * `email`/`role`/`status` here can NOT reopen the `filter[author.email:like]`
-     * enumeration oracle on /report - a relation-attribute filter is a boolean
-     * oracle read through meta.total, and the allowlist is what stops it. See
-     * FilterField.
+     * SECURITY NOTE: this schema serves its own endpoint AND relation-attribute
+     * delegation from sibling resources (`filter[author.name:like]`) - different
+     * trust levels. The delegating resource's FilterField::$relatedFilters (Report
+     * allows only `name`) is what keeps declaring `email`/`role`/`status` here from
+     * reopening the `filter[author.email:like]` enumeration oracle, a boolean
+     * oracle read through meta.total.
      */
     public static function querySchema(): QuerySchema
     {
         return new QuerySchema(
             filters: [
-                // Virtual OR box, matching the pre-grammar UserController::index() `search`.
-                // `email` is part of the OR box only when Abilities::canViewUserEmail()
-                // allows it - /user is any-authenticated (the widget member picker) and an
-                // email LIKE match is a prefix-walk oracle for a reporter, so everyone
-                // else searches names only.
+                // Virtual OR box over name and, when Abilities::canViewUserEmail()
+                // allows it, email: /user is any-authenticated (the widget member
+                // picker) and an email LIKE match is a prefix-walk oracle for a
+                // reporter, so everyone else searches names only.
                 'search' => new FilterField(
                     operators: [QueryOperator::LIKE],
                     resolver: function (Builder $query, string $operator, mixed $value, ResourceQuery $rq): void {
@@ -255,10 +244,9 @@ class User extends Model
                     },
                 ),
                 'name' => new FilterField(operators: QueryOperator::string(), column: 'name'),
-                // Declared (its own admin endpoint needs it, and Report's relatedFilters
-                // allowlist is what keeps it unreachable through `filter[author.email]`),
-                // but gated: a non-developer filter[] is a 422 at parse time, so the
-                // boolean-oracle read through meta.total is closed, not merely unlisted.
+                // Declared for the admin endpoint, gated so a non-developer filter[]
+                // is a 422 at parse time: the boolean-oracle read through meta.total
+                // is closed, not merely unlisted.
                 'email' => new FilterField(
                     operators: QueryOperator::string(),
                     column: 'email',
@@ -271,8 +259,7 @@ class User extends Model
             includable: [
                 'name' => new IncludeField(column: 'name'),
                 // Developer-only, and a denial is a 422 - unlike `system`'s silent
-                // omission, a reporter asking for `email` must be told, not handed a row
-                // that quietly lacks the key.
+                // omission, a reporter asking for `email` must be told.
                 'email' => new IncludeField(
                     column: 'email',
                     gate: fn (?User $user) => Abilities::canViewUserEmail($user),
@@ -303,8 +290,8 @@ class User extends Model
             aggregates: [
                 'status' => new AggregateField(operators: [QueryOperator::COUNT], column: 'status'),
             ],
-            // Users default to name-ascending (reports default created_at-descending); the
-            // `id` tiebreaker makes it a total order for stable pagination.
+            // Users default to name-ascending; the `id` tiebreaker makes it a total
+            // order for stable pagination.
             defaultSort: ['name' => 'asc', 'id' => 'asc'],
         );
     }

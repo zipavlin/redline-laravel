@@ -3,8 +3,7 @@
 /*
  * Ability decisions resolve through Support\Abilities or the User::can facade.
  * A role-attribute read anywhere else is a second, hidden authority, so the
- * allowed list is empty: every call site has moved onto the seam, and any entry
- * this scan finds is a regression.
+ * expected list is empty: any hit this scan finds is a regression.
  */
 it('reads role attributes only inside the ability seam', function () {
     $expected = [];

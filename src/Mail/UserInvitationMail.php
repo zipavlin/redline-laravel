@@ -7,9 +7,8 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Sent when an admin creates a user without an initial password. Carries a
- * signed link to the dashboard reset-password page (same machinery as
- * forgot-password). Never contains a plaintext password.
+ * Sent when an admin creates a user without a password; carries a signed link to
+ * the dashboard reset-password page. Never contains a plaintext password.
  */
 class UserInvitationMail extends Mailable
 {

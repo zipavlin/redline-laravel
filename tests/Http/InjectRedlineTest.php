@@ -4,16 +4,10 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
 
-// ---------------------------------------------------------------------------
-// InjectRedline middleware tests
-//
-// Each test gets a fresh Orchestra Testbench app. We register a handful of
-// test routes in beforeEach so the middleware (pushed to the `web` group by
-// the service provider on boot) is exercised on every request.
-// ---------------------------------------------------------------------------
+// Each test gets a fresh Orchestra Testbench app; the routes below join the
+// `web` group so the provider's middleware runs on every request.
 
 beforeEach(function () {
-    // Plain HTML page - the main target for injection.
     $this->app['router']
         ->get('/__test/html', fn () => response(
             '<html><head><title>Test</title></head><body><h1>Hello</h1></body></html>',
@@ -31,7 +25,6 @@ beforeEach(function () {
         ))
         ->middleware('web');
 
-    // HTML with no </body> at all.
     $this->app['router']
         ->get('/__test/html-no-body', fn () => response(
             '<html><head><title>Fragment</title></head></html>',
@@ -50,10 +43,6 @@ beforeEach(function () {
         ->get('/__test/text', fn () => response('just text', 200, ['Content-Type' => 'text/plain']))
         ->middleware('web');
 });
-
-// ---------------------------------------------------------------------------
-// Injection - happy path
-// ---------------------------------------------------------------------------
 
 it('injects the <redline-widget> custom element with api/dashboard/csrf attributes and redline assets into an HTML response', function () {
     $content = $this->get('/__test/html')->getContent();
@@ -105,10 +94,6 @@ it('does not inject window.__Redline config (config is now set by consuming app)
     expect($content)->not->toContain('window.__Redline');
 });
 
-// ---------------------------------------------------------------------------
-// Pass-through cases - middleware must not touch these
-// ---------------------------------------------------------------------------
-
 it('does not inject into a JSON response', function () {
     $content = $this->get('/__test/json')->getContent();
 
@@ -127,10 +112,6 @@ it('does not modify an HTML response that has no </body> tag', function () {
 
     expect($content)->toBe($original);
 });
-
-// ---------------------------------------------------------------------------
-// Frontend script slot + CSP nonce
-// ---------------------------------------------------------------------------
 
 /**
  * Point the `redline` namespace at a throwaway copy of the publish stub.

@@ -26,9 +26,9 @@ class Video extends Model
     protected $appends = ['url'];
 
     /**
-     * The binary endpoint's URL - authenticated by the caller's own Bearer token
-     * or HttpOnly cookie. No token is appended: RedlineApiAuth refuses tokens in
-     * the query string, so such a suffix only leaked the JWT into logs/Referer.
+     * The binary endpoint's URL, authenticated by the caller's own Bearer token or
+     * HttpOnly cookie - no query token: RedlineApiAuth refuses those, so a suffix
+     * only leaked the JWT into logs and Referer.
      */
     public function getUrlAttribute(): string
     {

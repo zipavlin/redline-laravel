@@ -3,8 +3,8 @@
 use Zipavlin\Redline\Models\Report;
 
 /**
- * redline:location moves existing reports from one page location to another
- * with an exact match on `location`, never touching their url.
+ * redline:location moves reports' `location` on an exact match, never touching
+ * their url.
  */
 it('renames matching rows and leaves other locations untouched', function () {
     app(Report::class)->create(makeReportData(['location' => '/old']));

@@ -133,9 +133,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Shared failure path for the verify endpoint: JSON envelope for API clients
-     * (`{ errors: [...], pending: bool }`, matching `error()`), friendly HTML
-     * page for browsers.
+     * JSON envelope for API clients, friendly HTML page for browsers.
      */
     protected function verifyFailure(Request $request, string $message, int $code): JsonResponse|View
     {
@@ -295,13 +293,11 @@ class AuthController extends Controller
             ->withCookie($forget(config('redline.auth.csrf_cookie', 'redline_csrf')));
     }
 
-    // ─── Helpers ────────────────────────────────────────────────────────────────
-
     /**
-     * Success response for the register/login/verify/refresh flows: issue a JWT,
-     * set the HttpOnly `redline_token` cookie plus the non-HttpOnly `redline_csrf`
-     * cookie (double-submit CSRF), and return `{ user }` only - the JWT is never
-     * exposed in JSON bodies.
+     * Success response for register/login/verify/refresh: issue a JWT, set the
+     * HttpOnly `redline_token` cookie plus the non-HttpOnly `redline_csrf` cookie
+     * (double-submit CSRF), and return `{ user }` only - the JWT is never exposed
+     * in JSON bodies.
      */
     protected function tokenResponse(User $user, bool $remember = false): JsonResponse
     {
@@ -315,11 +311,11 @@ class AuthController extends Controller
         $sameSite = config('redline.auth.cookie.same_site', 'lax');
 
         $response = response()->json(['user' => $user->toArray()])
-            // HttpOnly=true - the JWT is never readable by JS (P2 fix).
+            // HttpOnly=true - the JWT is never readable by JS.
             ->withCookie(cookie($name, $token, $ttl, $path, $domain, $secure, true, false, $sameSite));
 
         // Double-submit CSRF token: HttpOnly=false so the widget/dashboard JS can
-        // read it and echo it back in the X-Redline-CSRF header (P1 fix).
+        // read it and echo it back in the X-Redline-CSRF header.
         $response->headers->setCookie(cookie(
             config('redline.auth.csrf_cookie', 'redline_csrf'),
             Str::random(32),
@@ -336,10 +332,8 @@ class AuthController extends Controller
     }
 
     /**
-     * Uniform error/pending envelope (`{ errors: [...], pending: bool }`). `errors`
-     * may be EITHER a flat list of strings OR a field-keyed map `{ field: [messages] }`
-     * (e.g. register's validation errors) - the frontend flattens whichever shape it
-     * receives for display.
+     * Uniform `{ errors: [...], pending: bool }` envelope; `errors` is either a flat
+     * list of strings or a field-keyed map, and the frontend flattens both.
      */
     protected function error(array $errors, int $code, bool $pending = false, ?string $error = null): JsonResponse
     {
@@ -380,9 +374,6 @@ class AuthController extends Controller
     /**
      * Whether the auth cookie is flagged Secure (HTTPS-only). Defaults to true;
      * set REDLINE_COOKIE_SECURE=false only for local plain-HTTP development.
-     *
-     * Read through config so the host app's published config can override the env
-     * default (env fallback is preserved via config/redline.php).
      */
     protected function cookieSecure(): bool
     {

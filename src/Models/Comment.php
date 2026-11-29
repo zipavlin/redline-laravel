@@ -38,12 +38,10 @@ class Comment extends Model
     }
 
     /**
-     * Query grammar surface for comments. CommentController::index() is a
-     * nested, always-scoped-to-one-report list and is not (yet) grammar-driven,
-     * so this exists mainly for consistency and to let a future
-     * `filter[comments.body:like]` on report - or a top-level comment endpoint -
-     * delegate here. `author` mirrors Report's: name-only delegation, so it can
-     * never become an email oracle. See FilterField::$relatedFilters.
+     * CommentController::index() is a nested, report-scoped list that is not
+     * grammar-driven, so this exists mainly for consistency and for a future
+     * delegation from report. `author` is name-only delegation, so it can never
+     * become an email oracle; see FilterField::$relatedFilters.
      */
     public static function querySchema(): QuerySchema
     {

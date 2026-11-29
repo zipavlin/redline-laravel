@@ -10,14 +10,8 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Transports\Field;
 
 /**
- * PIN-gated registration - anyone can register but role is determined by PIN.
- *
- * A reporter PIN grants the reporter role; a developer PIN grants developer;
- * a guest PIN grants guest. Configure via REDLINE_AUTH_PIN_REPORTER,
- * REDLINE_AUTH_PIN_DEVELOPER and REDLINE_AUTH_PIN_GUEST.
- *
- * Because role comes from the PIN, the widget hides the role selector.
- * The first developer to register is auto-promoted to admin if none exists.
+ * PIN-gated registration: the PIN decides the role (reporter, developer or
+ * guest via REDLINE_AUTH_PIN_*), so the widget hides the role selector.
  */
 class PinAuthProvider extends AuthProvider implements Listable
 {

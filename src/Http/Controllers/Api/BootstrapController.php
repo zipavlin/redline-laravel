@@ -13,10 +13,8 @@ class BootstrapController extends Controller
     /**
      * GET /redline/api/bootstrap - public read-only capability manifest.
      *
-     * The widget/dashboard fetch this at mount to learn which features and auth
-     * capabilities are enabled. It is intentionally public (no auth, no CSRF):
-     * the widget boots on every host page load, before any login exists. No
-     * secrets or request data - only capability flags and config names.
+     * Intentionally public (no auth, no CSRF): the widget boots on every host
+     * page load, before any login exists. No secrets or request data.
      */
     public function index(): JsonResponse
     {

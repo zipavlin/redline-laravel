@@ -3,8 +3,8 @@
 use Zipavlin\Redline\RedlineServiceProvider;
 
 /**
- * Set (or clear) the dev-server env var the provider reads. Writes to the
- * putenv store and both superglobals so every Env adapter sees the value.
+ * Set (or clear) the dev-server env var, writing to putenv and both
+ * superglobals so every Env adapter sees the value.
  */
 function setRedlineViteUrl(?string $value): void
 {

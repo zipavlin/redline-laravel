@@ -9,8 +9,7 @@ use Zipavlin\Redline\Providers\Auth\OpenAuthProvider;
 use Zipavlin\Redline\Providers\Guard\LaravelGuardProvider;
 
 /**
- * Register a web-group HTML route so widget injection is exercised. Mirrors the
- * helper route used by InjectRedlineTest.
+ * Register a web-group HTML route so widget injection is exercised.
  */
 beforeEach(function () {
     $this->app['router']
@@ -31,10 +30,6 @@ function logIntoHost(string $email = 'host@example.com', string $name = 'Host Us
     return $user;
 }
 
-// ---------------------------------------------------------------------------
-// Bootstrap capability manifest
-// ---------------------------------------------------------------------------
-
 it('reports login_mode session and closed registration for LaravelAuthProvider', function () {
     $this->app->singleton(AuthProvider::class, LaravelAuthProvider::class);
 
@@ -54,10 +49,6 @@ it('reports login_mode credentials for the base providers', function () {
         ->assertJsonPath('capabilities.auth.login_mode', 'credentials');
 });
 
-// ---------------------------------------------------------------------------
-// Registration stays closed
-// ---------------------------------------------------------------------------
-
 it('returns 403 on register under LaravelAuthProvider', function () {
     $this->app->singleton(AuthProvider::class, LaravelAuthProvider::class);
 
@@ -65,10 +56,6 @@ it('returns 403 on register under LaravelAuthProvider', function () {
         'name' => 'Bob', 'email' => 'bob@example.com', 'password' => 'secret123',
     ])->assertStatus(403);
 });
-
-// ---------------------------------------------------------------------------
-// Dashboard shell gate (LaravelGuardProvider)
-// ---------------------------------------------------------------------------
 
 it('serves the dashboard shell when the host application user is logged in', function () {
     config(['redline.guard.provider' => LaravelGuardProvider::class]);
@@ -86,10 +73,6 @@ it('returns 403 on the dashboard shell when no host user is logged in', function
     $this->get('/redline')->assertStatus(403);
 });
 
-// ---------------------------------------------------------------------------
-// Widget injection (LaravelGuardProvider)
-// ---------------------------------------------------------------------------
-
 it('does not inject the widget when the host application user is logged out', function () {
     config(['redline.guard.provider' => LaravelGuardProvider::class]);
 
@@ -106,13 +89,9 @@ it('injects the widget when the host application user is logged in', function ()
         ->toContain('redline-widget');
 });
 
-// ---------------------------------------------------------------------------
-// Session exchange (route level)
-// ---------------------------------------------------------------------------
-// NOTE (M-2): `actingAs` resolves from the preset user via SessionGuard, so these
-// tests exercise the controller + provider handshake but not a real browser
-// session cookie travelling through EncryptCookies/StartSession.
-// ---------------------------------------------------------------------------
+// `actingAs` resolves from the preset user via SessionGuard, so these tests
+// exercise the controller + provider handshake but not a real browser session
+// cookie travelling through EncryptCookies/StartSession.
 
 it('exchanges the host session for a redline JWT on an empty-body login', function () {
     $this->app->singleton(AuthProvider::class, LaravelAuthProvider::class);

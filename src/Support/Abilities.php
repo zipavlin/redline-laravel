@@ -11,9 +11,8 @@ use Zipavlin\Redline\Models\User;
 /**
  * The single authority for who may do what: a declarative role -> resource ->
  * action -> scope map, with the rules that cannot be a cell (admission, status
- * targets, per-surface email visibility, self-removal, last admin, system
- * view, auto-acknowledge) as named predicates beside it. Every consumer asks
- * this class or the User::can facade; nothing re-derives a rule.
+ * targets, per-surface email visibility, self-removal, last admin, system view,
+ * auto-acknowledge) as named predicates beside it. Nothing re-derives a rule.
  */
 final class Abilities
 {
@@ -21,9 +20,6 @@ final class Abilities
 
     private const OWN = 'own';
 
-    /**
-     * The report write actions the coarse Operation::UPDATE rolls up.
-     */
     private const REPORT_UPDATES = [
         'set_status',
         'move_pin',
@@ -37,10 +33,6 @@ final class Abilities
      * role -> resource -> action -> scope: `all` is every row, `own` is the
      * caller's own row (the author), `none` denies. Every action is listed for
      * every role, so the inventory is closed and an unlisted pair is a bug.
-     * The guest is the least-rights identity: it reads, edits, moves pins,
-     * attaches media and deletes only its own reports, and holds no status,
-     * member, priority or due-date control. Its comment reach is bounded by
-     * the report view gate (see CommentActions).
      *
      * @var array<string, array<string, array<string, string>>>
      */
@@ -104,8 +96,6 @@ final class Abilities
     ];
 
     /**
-     * The declared map, for pinning the closed inventory.
-     *
      * @return array<string, array<string, array<string, string>>>
      */
     public static function inventory(): array
@@ -113,9 +103,6 @@ final class Abilities
         return self::MAP;
     }
 
-    /**
-     * One ability decision for an existing resource row.
-     */
     public static function allows(?User $user, string $resource, string $action, ?string $authorId = null): bool
     {
         if ($user === null || ! self::isApproved($user)) {
@@ -130,10 +117,9 @@ final class Abilities
     }
 
     /**
-     * The rows a cell reaches for this caller: `all`, `own` or `none`. A
-     * collection read uses this instead of allows() - `own` still permits the
-     * read, and the caller scopes the query to the same rows an author check
-     * would admit.
+     * The rows a cell reaches for this caller: `all`, `own` or `none`. Collection
+     * reads use this instead of allows() - `own` still permits the read, and the
+     * caller scopes the query to the same rows an author check would admit.
      */
     public static function reach(?User $user, string $resource, string $action): string
     {
@@ -145,8 +131,8 @@ final class Abilities
     }
 
     /**
-     * The Operation::UPDATE rollup: allowing any of the report write actions
-     * allows the coarse update.
+     * The Operation::UPDATE rollup: allowing any report write action allows the
+     * coarse update.
      *
      * shortcut: the rollup answers only "may update at all"; each write still
      * re-checks its own cell, because the guest row mixes own and none.
@@ -175,41 +161,29 @@ final class Abilities
         return $user !== null && ($user->status ?? 'approved') === 'pending';
     }
 
-    /**
-     * The guest role fact.
-     */
     public static function isGuest(?User $user): bool
     {
         return $user !== null && $user->role === Role::GUEST;
     }
 
-    /**
-     * A member candidate: approved and not a guest.
-     */
     public static function isEligibleMember(?User $user): bool
     {
         return $user !== null && self::isApproved($user) && $user->role !== Role::GUEST;
     }
 
-    /**
-     * Developer or admin. A role fact only - approval is separate admission.
-     */
+    /** Developer or admin; a role fact only - approval is separate admission. */
     public static function isDeveloper(?User $user): bool
     {
         return $user !== null && in_array($user->role, [Role::DEVELOPER, Role::ADMIN], true);
     }
 
-    /**
-     * The admin role fact only.
-     */
     public static function isAdmin(?User $user): bool
     {
         return $user !== null && $user->role === Role::ADMIN;
     }
 
     /**
-     * The statuses this caller may pick from, before the lifecycle chain
-     * narrows them further.
+     * The statuses this caller may pick, before the lifecycle chain narrows them.
      *
      * @return Status[]
      */

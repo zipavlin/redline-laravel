@@ -17,10 +17,6 @@ beforeEach(function () {
     (new StorageProvider)->boot();
 });
 
-// ---------------------------------------------------------------------------
-// User
-// ---------------------------------------------------------------------------
-
 it('can create and find a user', function () {
     $user = User::on('redline')->create([
         'name' => 'Admin',
@@ -71,10 +67,6 @@ it('matches a legacy mixed-case stored email through the whereEmail scope', func
         ->and(User::on('redline')->whereEmail('LEGACY@example.com')->count())->toBe(1)
         ->and(User::on('redline')->whereEmail('nobody@example.com')->count())->toBe(0);
 });
-
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
 
 it('can create and find a report', function () {
     $user = User::on('redline')->create(['name' => 'Alice', 'email' => 'alice@example.com', 'role' => 'reporter']);
@@ -140,10 +132,6 @@ it('report belongs to author', function () {
         ->and($loaded->author->name)->toBe('Jane');
 });
 
-// ---------------------------------------------------------------------------
-// Screenshot
-// ---------------------------------------------------------------------------
-
 it('screenshot belongs to report', function () {
     $report = Report::on('redline')->create([
         'url' => 'https://example.com', 'location' => '/', 'status' => 'new',
@@ -160,10 +148,6 @@ it('screenshot belongs to report', function () {
         ->and($loaded->screenshot->path)->toEndWith('.png');
 });
 
-// ---------------------------------------------------------------------------
-// Video
-// ---------------------------------------------------------------------------
-
 it('video belongs to report', function () {
     $report = Report::on('redline')->create([
         'url' => 'https://example.com', 'location' => '/', 'status' => 'new',
@@ -179,10 +163,6 @@ it('video belongs to report', function () {
     expect($loaded->video)->not->toBeNull()
         ->and($loaded->video->path)->toEndWith('.webm');
 });
-
-// ---------------------------------------------------------------------------
-// Comment
-// ---------------------------------------------------------------------------
 
 it('report has many comments ordered by created_at', function () {
     $user = User::on('redline')->create(['name' => 'Alice', 'email' => 'alice@example.com', 'role' => 'reporter']);
@@ -219,10 +199,7 @@ it('comment belongs to author', function () {
         ->and($loaded->author->name)->toBe('Bob');
 });
 
-// ---------------------------------------------------------------------------
-// Members (report <-> user pivot, no model of its own)
-// ---------------------------------------------------------------------------
-
+// The report <-> user pivot has no model of its own.
 it('links reports and users through the member pivot', function () {
     $user = User::on('redline')->create(['name' => 'Member', 'email' => 'member@example.com', 'role' => 'developer']);
     $report = Report::on('redline')->create([

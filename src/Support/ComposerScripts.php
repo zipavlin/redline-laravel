@@ -3,28 +3,24 @@
 namespace Zipavlin\Redline\Support;
 
 /**
- * The Redline composer script entries in the HOST app's composer.json.
- *
- * Shared by redline:install (migrates the hook in), redline:update (migrates
- * it for pre-existing installs) and redline:remove (drops it), so all three
- * commands agree on one entry shape and one merge rule. Every write is
- * merge-safe: key order is preserved, Composer's plain-string script form is
- * normalized to a list, and nothing Redline did not write is touched.
- * Matching is case-insensitive, so a hand-edited entry with different casing
- * is still recognized (and still removable).
+ * The Redline composer script entries in the host app's composer.json, shared
+ * by redline:install, redline:update and redline:remove so all three agree on
+ * one entry shape. Every write is merge-safe: key order is preserved, Composer's
+ * plain-string script form normalizes to a list, and nothing Redline did not
+ * write is touched. Matching is case-insensitive, so a hand-edited entry with
+ * different casing is still recognized and removable.
  */
 final class ComposerScripts
 {
     /**
-     * The legacy per-package entry. Kept for hosts still carrying it until
-     * their first migrated `redline:install` / `redline:update` run; it keeps
+     * The legacy per-package entry, kept for hosts that still carry it; it keeps
      * working through ComposerHook::postPackageUpdate.
      */
     public const UPDATE_HOOK = 'Zipavlin\Redline\ComposerHook::postPackageUpdate';
 
     /**
-     * The per-run entry written by migrateHooks(), echoing once per composer
-     * run instead of once per updated package.
+     * The per-run entry written by migrateHooks(): echoes once per composer run
+     * instead of once per updated package.
      */
     public const AUTOLOAD_HOOK = 'Zipavlin\Redline\ComposerHook::ensureCurrent';
 
@@ -46,11 +42,10 @@ final class ComposerScripts
 
     /**
      * Move the Redline hook from the legacy `post-package-update` event to the
-     * per-run `post-autoload-dump` event: drop any Redline legacy entry
-     * (foreign listeners stay) and append the autoload entry when absent,
-     * preserving the default Laravel listeners Redline never wrote. One write
-     * even when both sides change; false when nothing changed, the file is
-     * missing or the JSON is invalid.
+     * per-run `post-autoload-dump` event: drop any Redline legacy entry (foreign
+     * listeners stay) and append the autoload entry when absent, one write even
+     * when both sides change. False when nothing changed, the file is missing or
+     * the JSON is invalid.
      */
     public function migrateHooks(): bool
     {
@@ -80,17 +75,13 @@ final class ComposerScripts
 
     /**
      * Drop the Redline `post-package-update` entry, leaving any other listener
-     * of that event intact. Returns true only when the entry was removed; an
-     * absent hook, missing file and invalid JSON all report false.
+     * of that event intact.
      */
     public function removeUpdateHook(): bool
     {
         return $this->removeHook(self::UPDATE_EVENT, self::UPDATE_HOOK);
     }
 
-    /**
-     * Drop the per-run `post-autoload-dump` entry (redline:remove).
-     */
     public function removeAutoloadHook(): bool
     {
         return $this->removeHook(self::AUTOLOAD_EVENT, self::AUTOLOAD_HOOK);
@@ -129,9 +120,8 @@ final class ComposerScripts
     }
 
     /**
-     * Listeners left after removing Redline's $hook from $event; the event key
-     * is dropped entirely when nothing remains - the shape Composer writes for
-     * an absent script. Nothing to remove leaves $scripts untouched.
+     * Listeners left after removing Redline's $hook; the event key is dropped
+     * when nothing remains - the shape Composer writes for an absent script.
      *
      * @param  array<string, mixed>  $scripts
      * @return array<string, mixed>
@@ -156,8 +146,7 @@ final class ComposerScripts
     }
 
     /**
-     * Append $hook to $event's listener list when absent; the plain-string
-     * script form normalizes to a list along the way.
+     * Append $hook when absent; the plain-string script form normalizes to a list.
      *
      * @param  array<string, mixed>  $scripts
      * @return array<string, mixed>
@@ -174,10 +163,8 @@ final class ComposerScripts
     }
 
     /**
-     * The event's listener value as a list - Composer accepts a plain string
-     * for a single-command script, so callers never branch on it. Entries come
-     * back verbatim (not necessarily strings) so that a removal can never drop
-     * a listener Redline did not write.
+     * The event's listener value as a list; entries come back verbatim so a
+     * removal can never drop a listener Redline did not write.
      *
      * @param  array<string, mixed>  $scripts
      * @return array<int, mixed>

@@ -7,10 +7,7 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\CallerResolver;
 
 /**
- * The redline API controllers' shared plumbing: how the authenticated redline
- * user is resolved. Every operation gate lives in the Actions layer
- * (see Actions\Action) and the domain exceptions it throws are rendered for
- * the whole API group in one place (RedlineServiceProvider).
+ * Shared plumbing for the API controllers; operation gates live in the Actions layer.
  */
 class Controller extends \Illuminate\Routing\Controller
 {

@@ -1,16 +1,11 @@
 <?php
 
 /**
- * Harness integrity guard: the installed PHPUnit is 12.x, which no longer
- * supports the docblock annotation PHPUnit 11 deprecated - a docblock-anointed
- * test method is simply NOT COLLECTED, so the suite stays green while the
- * tests silently disappear (this is exactly what happened to the originally
- * written Mcp test classes, which hid three whole matrices).
- *
- * Declaring a test the supported way means either a Pest closure with it() or
- * test(), or - for plain PHPUnit classes - the real #[Test] attribute. The
- * regex below only matches lines that carry the deprecated annotation alone,
- * so ordinary prose mentioning it stays legal.
+ * Harness integrity guard: PHPUnit 12 silently ignores the deprecated @test
+ * docblock annotation, so an annotated method is never collected and the suite
+ * stays green while the tests disappear. A test needs it()/test() or the real
+ * #[Test] attribute; the regex only matches a line carrying the annotation
+ * alone, so prose mentioning it stays legal.
  */
 it('collects every test without relying on the deprecated docblock annotation', function () {
     $offender = null;

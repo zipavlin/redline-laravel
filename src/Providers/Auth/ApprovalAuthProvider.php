@@ -8,11 +8,8 @@ use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Approval-required registration - anyone may submit a registration request,
- * but the account remains pending until an admin approves it and assigns a role
- * via the dashboard.
- *
- * Pending users cannot log in until approved.
+ * Approval-required registration: anyone may request an account, which stays
+ * pending and unable to log in until an admin approves it and assigns a role.
  */
 class ApprovalAuthProvider extends AuthProvider implements Listable
 {

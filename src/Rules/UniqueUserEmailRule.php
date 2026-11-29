@@ -7,11 +7,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Zipavlin\Redline\Models\User;
 
 /**
- * Email uniqueness check scoped to the bound User model.
- *
- * Querying the model rather than using the `unique:` rule keeps the check on
- * the model's own storage binding instead of hard-coding a database connection
- * and table. Pass the id of the row being updated to ignore itself.
+ * Querying the model rather than using the `unique:` rule keeps the check on the
+ * model's own storage binding instead of hard-coding a connection and table.
  */
 class UniqueUserEmailRule implements ValidationRule
 {

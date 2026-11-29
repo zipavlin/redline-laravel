@@ -18,10 +18,8 @@ use Zipavlin\Redline\Mcp\Concerns\CanResolveReport;
 use Zipavlin\Redline\Models\Comment;
 
 /**
- * `comment_list` - a report's comment list, oldest first, in the MCP
- * contract's pagination envelope. The rows come from CommentActions::page()
- * (the same LIST gate and the same query the HTTP list runs); the tool owns
- * only the contract's narrowed row shape and page bounds.
+ * `comment_list` - a report's comments, oldest first, from CommentActions::page();
+ * the tool owns only the narrowed row shape and page bounds.
  */
 #[IsReadOnly]
 class CommentListTool extends Tool

@@ -10,34 +10,10 @@ return new class extends Migration
     protected $connection = 'redline';
 
     /**
-     * Replaces the flat `browser` column with the v4 `system` map of named
-     * sections. The whole sequence (add, backfill, drop) runs inside the one
-     * transaction the migrator wraps around a migration when the grammar
-     * supports it (SQLite does), and `redline:update` takes a SQLite file
-     * backup before migrating by default - a failure anywhere restores the
-     * exact pre-migration state.
+     * Replaces the flat `browser` column with the v4 `system` map of named sections.
      *
-     * The backfill preserves every legacy key and value verbatim inside
-     * `system.browser` - `user_agent` included, since it is kept in storage
-     * and stripped at the read boundary, which is what keeps down() able to
-     * restore today's exact column. The legacy bare `os` string moves out of
-     * `browser` and becomes a `system.os` section ({ name }), the v4 shape -
-     * a bare string carries no version, so version is omitted. Absent data
-     * stays absent: a null or empty browser becomes a null system (never {}),
-     * a missing or empty browser.os leaves no os section, and a browser with
-     * no keys left after the os move leaves no browser section.
-     *
-     * down() is lossless for everything that existed before up(), with ONE
-     * documented exception: a legacy `os` of "" is absent data - up() folds it
-     * to no os section and, when it is the only browser key, to a null system,
-     * and down() cannot re-create the empty-string key (mapping it to
-     * {"name": ""} would fabricate an OS name). A rollback therefore turns a
-     * browser of {"os": ""} into a null browser - semantically the same
-     * "nothing known" state, but not byte-identical. Everything else folds
-     * back into a verbatim browser column. Sections other than browser/os
-     * (server, callback - not yet written) cannot be represented in browser;
-     * none can exist yet, and any such data written later is not this
-     * migration's to preserve.
+     * down() restores every legacy key verbatim, except a legacy `os` of "", which
+     * up() folds away and down() leaves absent rather than fabricating {"name": ""}.
      */
     public function up(): void
     {
