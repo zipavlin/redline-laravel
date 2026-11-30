@@ -55,6 +55,27 @@ function makeUser(string $role = 'reporter'): array
 }
 
 /**
+ * The editor's mention span filled with the given user; the captured paragraph
+ * in tests/Fixtures/mention.html is its only source.
+ */
+function mentionSpan(string $id, string $name): string
+{
+    static $fixture = null;
+    $fixture ??= (string) file_get_contents(__DIR__.'/Fixtures/mention.html');
+
+    $capturedId = '6f0f9d1e-1e5c-4a4e-9f3b-2f6f1f0b1a2c';
+    $capturedLabel = 'Ada Lovelace';
+
+    if (! str_contains($fixture, $capturedId) || ! str_contains($fixture, $capturedLabel)) {
+        throw new RuntimeException('The mention fixture no longer carries the captured id and label.');
+    }
+
+    $span = str_replace(['<p>', '</p>'], '', $fixture);
+
+    return strtr($span, [$capturedId => $id, $capturedLabel => $name]);
+}
+
+/**
  * Issue a JWT for a user array carrying id, role, name and email.
  */
 function makeAuthToken(array $user): string

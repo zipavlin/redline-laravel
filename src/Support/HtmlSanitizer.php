@@ -12,6 +12,9 @@ use HTMLPurifier_Config;
  */
 final class HtmlSanitizer
 {
+    /** Whitespace a tag-text reader may accept between attributes. */
+    private const SEPARATOR = '[\s\p{Z}\x{200B}\x{200C}\x{200D}\x{2060}\x{FEFF}]';
+
     public static function clean(?string $html): string
     {
         if ($html === null || trim($html) === '') {
@@ -21,7 +24,103 @@ final class HtmlSanitizer
         static $purifier = null;
         $purifier ??= self::makePurifier();
 
-        return $purifier->purify($html);
+        return self::neutraliseMentionSpan($purifier->purify($html));
+    }
+
+    /**
+     * HTMLPurifier leaves an apostrophe raw inside a double-quoted value, so a
+     * `data-label` or a `class` token could spell out another attribute to a
+     * reader that searches tag text. Both are decoration; drop only what does,
+     * and leave the rest of the tag and its text untouched. Purifier output
+     * cannot hold a raw `>` inside a value, so a plain scan stays linear on
+     * hostile input where a quote-aware pattern would backtrack.
+     */
+    private static function neutraliseMentionSpan(string $html): string
+    {
+        $parts = [];
+        $offset = 0;
+
+        while (($start = stripos($html, '<span', $offset)) !== false) {
+            if (! self::startsTag($html, $start)) {
+                $offset = $start + 5;
+
+                continue;
+            }
+
+            $end = strpos($html, '>', $start);
+
+            if ($end === false) {
+                break;
+            }
+
+            $parts[] = substr($html, $offset, $start - $offset);
+            $parts[] = self::neutraliseTag(substr($html, $start, $end - $start + 1));
+            $offset = $end + 1;
+        }
+
+        $parts[] = substr($html, $offset);
+
+        return implode('', $parts);
+    }
+
+    private static function startsTag(string $html, int $start): bool
+    {
+        $next = $html[$start + 5] ?? '';
+
+        return $next === '' || ! (ctype_alnum($next) || $next === '_');
+    }
+
+    private static function neutraliseTag(string $tag): string
+    {
+        if (preg_match('/\sdata-type\s*=\s*"mention"/i', $tag) !== 1) {
+            return $tag;
+        }
+
+        return self::dropAttributeShapedDecoration(self::dropAttributeShapedLabel($tag));
+    }
+
+    private static function dropAttributeShapedDecoration(string $tag): string
+    {
+        $tag = self::dropAttributeClassTokens($tag);
+
+        if (preg_match('/\sdata-mention-suggestion-char\s*=\s*"([^"]*)"/i', $tag, $char) === 1
+            && self::readsAsAttribute(html_entity_decode($char[1], ENT_QUOTES | ENT_HTML5))) {
+            $tag = str_replace($char[0], '', $tag);
+        }
+
+        return $tag;
+    }
+
+    private static function dropAttributeShapedLabel(string $tag): string
+    {
+        if (preg_match('/\sdata-label\s*=\s*"([^"]*)"/i', $tag, $label) !== 1
+            || ! self::readsAsAttribute(html_entity_decode($label[1], ENT_QUOTES | ENT_HTML5))) {
+            return $tag;
+        }
+
+        return str_replace($label[0], '', $tag);
+    }
+
+    private static function dropAttributeClassTokens(string $tag): string
+    {
+        if (preg_match('/\sclass\s*=\s*"([^"]*)"/i', $tag, $class) !== 1) {
+            return $tag;
+        }
+
+        $tokens = array_map(
+            static fn (string $token): string => htmlspecialchars($token, ENT_QUOTES),
+            array_values(array_filter(
+                preg_split('/\s+/', html_entity_decode($class[1], ENT_QUOTES | ENT_HTML5)) ?: [],
+                static fn (string $token): bool => $token !== '' && ! str_contains($token, '='),
+            )),
+        );
+
+        return str_replace($class[0], $tokens === [] ? '' : ' class="'.implode(' ', $tokens).'"', $tag);
+    }
+
+    private static function readsAsAttribute(string $value): bool
+    {
+        return preg_match('/(^|'.self::SEPARATOR.')[a-z_:][a-z0-9_:.-]*'.self::SEPARATOR.'*=/iu', $value) === 1;
     }
 
     private static function makePurifier(): \HTMLPurifier

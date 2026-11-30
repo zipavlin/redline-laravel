@@ -14,8 +14,7 @@ beforeEach(function () {
 
 function mentionSpanFor(array $user): string
 {
-    return '<span data-type="mention" data-id="'.$user['id'].'" data-label="@'.$user['name'].'">@'
-        .$user['name'].'</span>';
+    return mentionSpan($user['id'], $user['name']);
 }
 
 function fileMentionReport(array $user, string $body): string
@@ -236,7 +235,7 @@ it('stores exactly one row for a name a later edit adds', function () {
 it('drops the actor and an id that matches no user', function () {
     $reporter = makeUser('reporter');
     $developer = makeUser('developer');
-    $ghost = '<span data-type="mention" data-id="'.Str::uuid().'" data-label="@Ghost">@Ghost</span>';
+    $ghost = mentionSpan(Str::uuid(), 'Ghost');
 
     $id = fileMentionReport($reporter, '<p>'.mentionSpanFor($reporter).' '.$ghost.' '
         .mentionSpanFor($developer).'</p>');

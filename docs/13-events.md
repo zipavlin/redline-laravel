@@ -118,12 +118,24 @@ mapping later needs no backfill.
 ## Mentions
 
 A mention is written by the dashboard's editor as a mention span in the stored
-body: `<span data-type="mention" data-id="{user id}" data-label="@Name">`. Redline
-reads only `data-id` - user names are not unique, so the id is the safe key - and
-publishes one `member_mentioned` per mentioned user: `mentioned` is that user,
-`subject` is the report or the comment whose body named them, and `subjectType`
-says which of the two. The stored row keeps the id in `context.user_id`, which is
-also what the dedupe reads.
+body, with its attributes kept separate:
+
+```html
+<span data-type="mention" data-id="{user id}" data-label="Name"
+      data-mention-suggestion-char="@" class="mention">@Name</span>
+```
+
+`data-id` is identity: user names are not unique, so the id is the safe key.
+`data-label` and the visible text are decoration only; the sanitizer drops a
+label that reads as an attribute (a `name=` token after whitespace or at the start), so a crafted
+label cannot pose as one. Consumers read the attribute map and never the tag
+text: a mention is a span whose `data-type` is `mention` and whose `data-id`
+names a user, whatever its label or text says. Redline publishes one
+`member_mentioned` per mentioned user: `mentioned` is that user, `subject` is
+the report or the comment whose body named them, and `subjectType` says which.
+The stored row keeps the id in `context.user_id`, which is also what the dedupe
+reads - so a change to the span's markup or label can never notify the same
+person twice.
 
 A person is named once per subject, the subject being the report for a report body
 and the comment for a comment body: the event is emitted only when `redline_events`

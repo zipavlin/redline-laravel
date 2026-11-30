@@ -3,9 +3,15 @@
 use Zipavlin\Redline\Support\Mentions;
 
 it('reads mention ids whichever order the attributes appear in', function () {
-    $html = '<p>A <span data-type="mention" data-id="u1">@One</span> and '
-        .'<span data-id="u2" data-type="mention">@Two</span> and '
-        .'<span data-type="mention" data-id="u1">@One again</span>.</p>';
+    $reordered = strtr(mentionSpan('u2', 'Two'), [
+        'data-type="mention"' => 'data-id="u2"',
+        'data-id="u2"' => 'data-type="mention"',
+    ]);
+
+    expect($reordered)->not->toBe(mentionSpan('u2', 'Two'));
+
+    $html = '<p>A '.mentionSpan('u1', 'One').' and '.$reordered.' and '
+        .mentionSpan('u1', 'One again').'.</p>';
 
     expect(Mentions::from($html))->toBe(['u1', 'u2']);
 });

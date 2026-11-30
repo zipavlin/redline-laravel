@@ -51,7 +51,7 @@ function filePayloadReport(array $user, string $body = '<p>Checkout broken</p>')
 
 function mentionSpanPayload(array $user): string
 {
-    return '<span data-type="mention" data-id="'.$user['id'].'" data-label="@'.$user['name'].'">@'.$user['name'].'</span>';
+    return mentionSpan($user['id'], $user['name']);
 }
 
 function expectEventRecordedPayload(RedlineEvent $event, string $anchorClass, string $anchorId): void

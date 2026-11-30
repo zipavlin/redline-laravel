@@ -24,6 +24,7 @@
 ## Fixed
 
 - **Dev server URL with its own port** - a `REDLINE_VITE_URL` that already ends in a port is used as given.
+- **Mention labels cannot disguise attributes** - a mention label or class that spells out an attribute such as `data-id=...` is dropped when a report or comment is saved, and mention identity and events are unchanged.
 
 # v0.3.1 (2026-11-02)
 
