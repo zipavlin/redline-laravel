@@ -1,11 +1,13 @@
 <?php
 
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Testing\PendingCommand;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Zipavlin\Redline\Commands\InstallCommand;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Auth\LaravelAuthProvider;
 use Zipavlin\Redline\Providers\Auth\OpenAuthProvider;
+use Zipavlin\Redline\Providers\Auth\PinAuthProvider;
 use Zipavlin\Redline\Providers\Guard\DebugGuardProvider;
 use Zipavlin\Redline\Providers\Guard\EnvironmentGuardProvider;
 use Zipavlin\Redline\Support\ComposerScripts;
@@ -494,3 +496,145 @@ it('migrates with --force under --silent so a fresh host never prompts to create
     'silent' => true,
     'interactive' => false,
 ]);
+
+/**
+ * Answers the prompts every interactive install asks after the auth-provider
+ * branch.
+ */
+function answerInstallTail(PendingCommand $pending): PendingCommand
+{
+    return $pending
+        ->expectsQuestion('Which guard provider would you like to use?', EnvironmentGuardProvider::title())
+        ->expectsQuestion('Which features should you enable? (all off by default - separate multiple with commas, or press Enter for none)', '')
+        ->expectsQuestion('How would you like to set up email?', 'Skip - I\'ll configure a mailer later')
+        ->expectsConfirmation('Publish Redline config? This is not needed - you can set Redline in .env', 'no')
+        ->expectsConfirmation('Publish the redline::script view? This is not needed - you can register callbacks from your own script', 'no')
+        ->expectsConfirmation('Publish Redline assets to public/vendor/redline/?', 'no')
+        ->expectsConfirmation('Would you like to create the first admin user?', 'no');
+}
+
+it('asks for reporter, developer and guest PINs in order and writes all three', function () {
+    $command = fakeInstallCommand();
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '1111')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '2222')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '3333')
+            ->expectsOutputToContain('REDLINE_AUTH_PIN_GUEST=***')
+            ->doesntExpectOutputToContain('1111')
+            ->doesntExpectOutputToContain('2222')
+            ->doesntExpectOutputToContain('3333')
+    )->assertExitCode(0);
+
+    expect($command->envWrites)->toMatchArray([
+        'REDLINE_AUTH_PROVIDER' => PinAuthProvider::class,
+        'REDLINE_AUTH_PIN_REPORTER' => '1111',
+        'REDLINE_AUTH_PIN_DEVELOPER' => '2222',
+        'REDLINE_AUTH_PIN_GUEST' => '3333',
+    ]);
+
+    expect(array_values(array_intersect(
+        array_keys($command->envWrites),
+        ['REDLINE_AUTH_PIN_REPORTER', 'REDLINE_AUTH_PIN_DEVELOPER', 'REDLINE_AUTH_PIN_GUEST'],
+    )))->toBe(['REDLINE_AUTH_PIN_REPORTER', 'REDLINE_AUTH_PIN_DEVELOPER', 'REDLINE_AUTH_PIN_GUEST']);
+});
+
+it('skips the guest PIN when the guest answer is blank', function () {
+    $command = fakeInstallCommand();
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '1111')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '2222')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '')
+    )->assertExitCode(0);
+
+    expect($command->envWrites)->not->toHaveKey('REDLINE_AUTH_PIN_GUEST');
+});
+
+it('rejects a guest PIN equal to the reporter PIN and asks again', function () {
+    $command = fakeInstallCommand();
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '1111')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '2222')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '1111')
+            ->expectsOutputToContain('Guest PIN cannot be the same as the reporter PIN.')
+            ->expectsQuestion('Guest PIN', '3333')
+    )->assertExitCode(0);
+
+    expect($command->envWrites['REDLINE_AUTH_PIN_GUEST'])->toBe('3333');
+});
+
+it('rejects a guest PIN equal to the developer PIN and asks again', function () {
+    $command = fakeInstallCommand();
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '1111')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '2222')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '2222')
+            ->expectsOutputToContain('Guest PIN cannot be the same as the developer PIN.')
+            ->expectsQuestion('Guest PIN', '3333')
+    )->assertExitCode(0);
+
+    expect($command->envWrites['REDLINE_AUTH_PIN_GUEST'])->toBe('3333');
+});
+
+it('lets a duplicate developer PIN be skipped with a blank answer', function () {
+    $command = fakeInstallCommand();
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '1111')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '1111')
+            ->expectsOutputToContain('Developer PIN cannot be the same as the reporter PIN.')
+            ->expectsQuestion('Developer PIN', '')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '')
+    )->assertExitCode(0);
+
+    expect($command->envWrites['REDLINE_AUTH_PIN_REPORTER'])->toBe('1111');
+    expect($command->envWrites)->not->toHaveKey('REDLINE_AUTH_PIN_DEVELOPER');
+});
+
+it('rejects a guest PIN equal to a reporter PIN already stored in the environment', function () {
+    $command = fakeInstallCommand();
+    config(['redline.auth.pin.reporter' => '1111']);
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '1111')
+            ->expectsOutputToContain('Guest PIN cannot be the same as the reporter PIN.')
+            ->expectsQuestion('Guest PIN', '3333')
+    )->assertExitCode(0);
+
+    expect($command->envWrites)->not->toHaveKey('REDLINE_AUTH_PIN_REPORTER');
+    expect($command->envWrites['REDLINE_AUTH_PIN_GUEST'])->toBe('3333');
+});
+
+it('rejects a developer PIN equal to a guest PIN already stored in the environment', function () {
+    $command = fakeInstallCommand();
+    config(['redline.auth.pin.guest' => '9999']);
+
+    answerInstallTail(
+        $this->artisan('redline:install')
+            ->expectsQuestion('Which auth provider would you like to use?', PinAuthProvider::title())
+            ->expectsQuestion('Reporter PIN (leave blank to skip)', '')
+            ->expectsQuestion('Developer PIN (leave blank to skip; different than reporter pin)', '9999')
+            ->expectsOutputToContain('Developer PIN cannot be the same as the guest PIN.')
+            ->expectsQuestion('Developer PIN', '2222')
+            ->expectsQuestion('Guest PIN (leave blank to skip)', '')
+    )->assertExitCode(0);
+
+    expect($command->envWrites['REDLINE_AUTH_PIN_DEVELOPER'])->toBe('2222');
+});

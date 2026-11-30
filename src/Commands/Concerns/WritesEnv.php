@@ -31,7 +31,7 @@ trait WritesEnv
         $newLine = "$key=$formatted";
 
         if (preg_match("/^$escaped=/m", $content)) {
-            $content = preg_replace("/^$escaped=.*/m", $newLine, $content);
+            $content = preg_replace_callback("/^$escaped=.*/m", fn () => $newLine, $content);
         } else {
             $content = rtrim($content)."\n$newLine\n";
         }

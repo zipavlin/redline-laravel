@@ -160,20 +160,33 @@ class InstallCommand extends Command
         $this->line("  <fg=green>✓</> REDLINE_AUTH_PROVIDER=$auth");
 
         if ($auth === PinAuthProvider::class) {
-            $reporter_pin = $this->ask('Reporter PIN (leave blank to skip)') ?? '';
-            if ($reporter_pin !== '') {
-                $this->writeEnvValue('REDLINE_AUTH_PIN_REPORTER', $reporter_pin);
-                $this->line('  <fg=green>✓</> REDLINE_AUTH_PIN_REPORTER=<fg=yellow>***</>');
-            }
+            // A skipped role keeps its stored PIN, which no other role may reuse.
+            $pins = [
+                'reporter' => (string) config('redline.auth.pin.reporter', ''),
+                'developer' => (string) config('redline.auth.pin.developer', ''),
+                'guest' => (string) config('redline.auth.pin.guest', ''),
+            ];
+            $roles = [
+                'reporter' => 'Reporter PIN (leave blank to skip)',
+                'developer' => 'Developer PIN (leave blank to skip; different than reporter pin)',
+                'guest' => 'Guest PIN (leave blank to skip)',
+            ];
 
-            $developer_pin = $this->ask('Developer PIN (leave blank to skip; different than reporter pin)') ?? '';
-            if ($developer_pin === $reporter_pin) {
-                $this->error('Developer PIN cannot be the same as the reporter PIN.');
-                $developer_pin = $this->ask('Developer PIN') ?? '';
-            }
-            if ($developer_pin !== '') {
-                $this->writeEnvValue('REDLINE_AUTH_PIN_DEVELOPER', $developer_pin);
-                $this->line('  <fg=green>✓</> REDLINE_AUTH_PIN_DEVELOPER=<fg=yellow>***</>');
+            foreach ($roles as $role => $question) {
+                // Sharing a PIN with any role collapses both into the higher one.
+                $taken = $pins;
+                unset($taken[$role]);
+                $taken = array_filter($taken, fn (string $pin) => $pin !== '');
+                $pin = $this->askPin($question, $role, $taken);
+
+                if ($pin === '') {
+                    continue;
+                }
+
+                $key = 'REDLINE_AUTH_PIN_'.strtoupper($role);
+                $this->writeEnvValue($key, $pin);
+                $this->line("  <fg=green>✓</> $key=<fg=yellow>***</>");
+                $pins[$role] = $pin;
             }
         } elseif ($auth === DomainAuthProvider::class) {
             $domains = $this->ask('Allowed email domains, comma-separated (e.g. example.com,acme.org)');
@@ -186,6 +199,27 @@ class InstallCommand extends Command
         $this->line('');
 
         return $auth;
+    }
+
+    /**
+     * Asks for a PIN that differs from every PIN already chosen; a blank answer skips it.
+     *
+     * @param  array<string, string>  $taken  role => PIN
+     */
+    private function askPin(string $question, string $role, array $taken): string
+    {
+        while (($pin = $this->ask($question) ?? '') !== '') {
+            $clash = array_search($pin, $taken, true);
+
+            if ($clash === false) {
+                return $pin;
+            }
+
+            $this->error(ucfirst($role)." PIN cannot be the same as the $clash PIN.");
+            $question = ucfirst($role).' PIN';
+        }
+
+        return '';
     }
 
     public function handleGuardProvider(): string

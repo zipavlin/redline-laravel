@@ -11,6 +11,7 @@
 - **Event history with retention** - Redline stores each event and prunes stored events after 90 days by default. Set `REDLINE_EVENTS_RETENTION_DAYS` to change the window; `0` keeps everything.
 - **Mentions in the event stream** - a report or comment that names someone publishes one `member_mentioned` event per person, carrying `mentioned` (the user), `subject` (the report or the comment) and `subjectType`, so a listener can tell exactly that person with their name and the report; the stored row keeps `context.user_id`. Each person is named once per body, so re-saving, removing and re-adding, or a later edit never notifies twice.
 - **Turn features off with `redline:disable`** - `php artisan redline:disable mcp` removes a feature from `REDLINE_FEATURES`, the mirror of `redline:enable`; bare, it lists every feature and its state.
+- **Guest PIN in the install wizard** - `redline:install` now asks for the guest PIN used by the PIN auth provider, alongside the reporter and developer PINs, and refuses a PIN another role already uses.
 
 ## Changed
 
