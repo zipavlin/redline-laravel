@@ -18,6 +18,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Facades\Mcp;
 use Zipavlin\Redline\Commands\CreateUserCommand;
+use Zipavlin\Redline\Commands\DisableCommand;
 use Zipavlin\Redline\Commands\EnableCommand;
 use Zipavlin\Redline\Commands\InstallCommand;
 use Zipavlin\Redline\Commands\LocationCommand;
@@ -130,6 +131,7 @@ class RedlineServiceProvider extends ServiceProvider
                 InstallCommand::class,
                 UpdateCommand::class,
                 EnableCommand::class,
+                DisableCommand::class,
                 LocationCommand::class,
                 RemoveCommand::class,
                 CreateUserCommand::class,

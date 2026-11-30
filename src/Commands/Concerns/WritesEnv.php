@@ -2,6 +2,8 @@
 
 namespace Zipavlin\Redline\Commands\Concerns;
 
+use Zipavlin\Redline\Enums\Feature;
+
 trait WritesEnv
 {
     /**
@@ -44,5 +46,91 @@ trait WritesEnv
     protected function envFilePath(): string
     {
         return base_path('.env');
+    }
+
+    /**
+     * Splits comma-separated, space-separated and repeated input into trimmed
+     * unique names: ["a,b"], ["a", "b"] and ["a,b", "b"] all yield [a, b].
+     *
+     * @param  array<int, string>  $values
+     * @return array<int, string>
+     */
+    protected function featureNames(array $values): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(
+                static fn (string $name): string => strtolower(trim($name)),
+                explode(',', implode(',', $values)),
+            ),
+            fn (string $name) => $name !== '',
+        )));
+    }
+
+    /**
+     * A typo must never leave a half-applied REDLINE_FEATURES behind: the write
+     * happens only after every name is known.
+     *
+     * @param  array<int, string>  $names
+     * @return bool false when a name is unknown and already reported
+     */
+    protected function assertFeatureNames(array $names): bool
+    {
+        try {
+            Feature::assertKnown($names);
+        } catch (\InvalidArgumentException $e) {
+            $this->error('  '.$e->getMessage());
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<string, true> enabled features keyed by name
+     */
+    protected function enabledFeatures(): array
+    {
+        return array_fill_keys(
+            array_map(fn (Feature $feature) => $feature->value, Feature::enabled()),
+            true,
+        );
+    }
+
+    /**
+     * Writes REDLINE_FEATURES in enum order; an empty value keeps the key
+     * present so the all-off state is explicit.
+     *
+     * @param  array<string, true>  $enabled
+     */
+    protected function writeFeatureState(array $enabled): void
+    {
+        $features = implode(',', array_map(
+            fn (Feature $feature) => $feature->value,
+            array_values(array_filter(
+                Feature::cases(),
+                fn (Feature $feature) => isset($enabled[$feature->value]),
+            )),
+        ));
+
+        $this->writeEnvValue('REDLINE_FEATURES', $features);
+        $this->line($features === ''
+            ? '  <fg=green>✓</> REDLINE_FEATURES= (no features enabled)'
+            : "  <fg=green>✓</> REDLINE_FEATURES=$features");
+        $this->line('  If the config is cached, restart the app or run `php artisan config:clear` to apply.');
+    }
+
+    protected function reportFeatureState(): void
+    {
+        $enabled = $this->enabledFeatures();
+
+        $this->line('  Redline features - driven by REDLINE_FEATURES; every feature is off until it is listed:');
+        foreach (Feature::cases() as $feature) {
+            $state = isset($enabled[$feature->value]) ? '<fg=green>enabled</>' : 'disabled';
+            $this->line('  '.str_pad($feature->value, 12).$state);
+        }
+        $this->line('');
+        $this->line('  Toggle with `php artisan redline:enable <names>` / `redline:disable <names>`.');
+        $this->line('');
     }
 }

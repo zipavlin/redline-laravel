@@ -19,9 +19,9 @@ Composer package `zipavlin/redline` — the Laravel backend for Redline: REST AP
 - Query grammar: generic `filter[]/include[]/sort[]/paginate[]/aggregate[]/group_by[]` REST grammar in `src/Http/Query/`, entry point `ResourceQuery::from($model, $request)`; each model defines `querySchema()` (one example: `Report.members`, `filter[member:not]` negates the whole membership predicate; `filter[member.name:like]` is intentionally unsupported and 422s).
 - Members pivot: plain `belongsToMany` `redline_members` (`Report::members()` → `User`), composite PK `(report_id, user_id)`, real FKs with `CASCADE` — cleanup delegated to the database. `POST/DELETE /report/{report}/member` (body `{"user_ids": [...]}`) are `Operation::UPDATE`-gated (developer/admin/author; DELETE also an eligible non-guest member removing exactly themselves); both respond `{ "members": [...] }` through the shared `Support\Members::forReport()` projection so all surfaces stay consistent.
 - Mail views `resources/views/mail/`: `new-report`, `password-reset`, `user-invitation`, `verify`, `registration-approved`. `REDLINE_MAIL` kill switch; sends are best-effort and never fail a request.
-- Features: `REDLINE_FEATURES` comma-separated opt-in; an unknown value throws at boot; `redline:enable` lists/toggles.
+- Features: `REDLINE_FEATURES` comma-separated opt-in; an unknown value throws at boot; `redline:enable` / `redline:disable` list and toggle.
 - Events: concrete event classes in `src/Events/` over the `RedlineEvent` base (`ShouldDispatchAfterCommit`); the actions emit through `Support\Events::emit`, the single `events`-feature gate, which stores the row on the redline connection, attaches it to the event as `record` and only then dispatches; the store and the retention prune (past `redline.events.retention_days`, behind a daily `Cache::add`) are best-effort and never fail the write. `Event::report()` / `Event::actor()` and `Report::events()` relate the log to its rows; the table's only FK is nullable `report_id` (`nullOnDelete`), and `delete()` snapshots the report (title, location, url, status, author) onto its events before deleting, so `ReportDeleted` carries that snapshot and its stored row keeps `report_id` null.
-- Artisan commands (exactly seven): `redline:install`, `redline:update` (alias `redline:upgrade`), `redline:enable`, `redline:user`, `redline:location`, `redline:mcp`, `redline:remove`. No `redline:list`, no `redline:dev`.
+- Artisan commands (exactly eight): `redline:install`, `redline:update` (alias `redline:upgrade`), `redline:enable`, `redline:disable`, `redline:user`, `redline:location`, `redline:mcp`, `redline:remove`. No `redline:list`, no `redline:dev`.
 
 ## Running and verifying
 
@@ -56,9 +56,9 @@ The package is **not** "completely inert outside staging". Only parts of it are 
 - **Always registered**, regardless of environment: `vendor:publish` tags
   (`redline-assets` → `public/vendor/redline`, `redline-config` → `config/redline.php`,
   `redline-script` → `resources/views/vendor/redline/script.blade.php`,
-  `redline-mail-views` → `resources/views/vendor/redline/mail`) and the 7 artisan commands
+  `redline-mail-views` → `resources/views/vendor/redline/mail`) and the 8 artisan commands
   (`redline:install`, `redline:update`, `redline:user`, `redline:location`,
-  `redline:mcp`, `redline:remove`, `redline:enable`).
+  `redline:mcp`, `redline:remove`, `redline:enable`, `redline:disable`).
 - **Loaded whenever a local storage provider is active**: the dashboard shell
   (`routes/web.php` catch-all serving the SPA at `/{redline.path}`, default `/redline`).
 - **Route caching IS supported**: the package route files AND the MCP route register in
@@ -252,10 +252,10 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
   404s every shape laravel/mcp registers (the POST server route and the vendor's
   GET/DELETE probes), never a 400/405 or a stale server.
   `redline:install` prints a `redline:mcp` hint + the agent endpoint when the selected
-  features include `mcp`. New `redline:enable` command lists/toggles features;
-  `redline:update` prints the current feature state. Commands: `redline:install`,
-  `redline:update`, `redline:enable`, `redline:user`, `redline:location`, `redline:mcp`,
-  `redline:remove` (seven, not six).
+  features include `mcp`. New `redline:enable` command lists/toggles features and
+  `redline:disable` turns them off; `redline:update` prints the current feature state.
+  Commands: `redline:install`, `redline:update`, `redline:enable`, `redline:disable`,
+  `redline:user`, `redline:location`, `redline:mcp`, `redline:remove` (eight, not six).
 - MCP API tokens: `rlm_` + 40 hex chars, sha-256-hashed in `redline_tokens`
   (migration `0010`, also adds `redline_users.password_epoch`). Issued only by
   `redline:mcp`; refused for pending/guest users; plaintext shown once.
@@ -298,6 +298,7 @@ from element attributes.
   `post-package-update` hook to the host composer.json; it also creates the
   SQLite schema).
 - `redline:enable` - with no arguments lists every feature + state; `feature` args enable, `--disable=` disables; writes `REDLINE_FEATURES`; unknown name = error + exit 1.
+- `redline:disable` - the inverse: with no arguments lists every feature + state; `feature` args remove names from `REDLINE_FEATURES`; unknown name = error + exit 1. Both commands share the listing and write through `Commands\Concerns\WritesEnv`.
 - `redline:update` (alias `redline:upgrade`) - upgrade an installed Redline: run
   pending package migrations, re-publish assets, offer config/mail re-publish
   and the composer `post-package-update` hook (neither clobbered under `--force`);

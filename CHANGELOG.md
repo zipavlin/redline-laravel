@@ -10,6 +10,7 @@
 - **Events for your own integrations** - every report, comment, attachment and member write publishes a named event your application can listen to with an ordinary Laravel listener, for example to open a card when a report arrives. Each event hands you the `actor`, the `report` as a model, its own typed fields (`from`/`to`, the `comment`, the `screenshot`, `memberIds`, and so on), a ready `message()` like "Ana created report Checkout is broken", the stored row as `record`, and `created_at`. Turn it on with `php artisan redline:enable events`, then run `php artisan redline:update`; queue listeners that call external services.
 - **Event history with retention** - Redline stores each event and prunes stored events after 90 days by default. Set `REDLINE_EVENTS_RETENTION_DAYS` to change the window; `0` keeps everything.
 - **Mentions in the event stream** - a report or comment that names someone publishes one `member_mentioned` event per person, carrying `mentioned` (the user), `subject` (the report or the comment) and `subjectType`, so a listener can tell exactly that person with their name and the report; the stored row keeps `context.user_id`. Each person is named once per body, so re-saving, removing and re-adding, or a later edit never notifies twice.
+- **Turn features off with `redline:disable`** - `php artisan redline:disable mcp` removes a feature from `REDLINE_FEATURES`, the mirror of `redline:enable`; bare, it lists every feature and its state.
 
 ## Changed
 

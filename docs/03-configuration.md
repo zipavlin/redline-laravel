@@ -99,7 +99,8 @@ script tag while the feature is on, so the widget can start recording when the
 script evaluates rather than after bootstrap resolves.
 
 To turn it off, remove `diagnostics` from `REDLINE_FEATURES` - or run
-`php artisan redline:enable --disable=diagnostics` - and reload the config.
+`php artisan redline:disable diagnostics` (equivalently `redline:enable --disable=diagnostics`)
+- and reload the config.
 
 ## Frontend script slot
 
@@ -190,7 +191,8 @@ Example:
 REDLINE_FEATURES=screenshots,comments
 ```
 
-Toggle with `php artisan redline:enable` (list current state) and enable/disable by name.
+Toggle with `php artisan redline:enable` (list current state) and enable by name, or turn
+features off with `php artisan redline:disable`.
 
 `walkthrough` is the one feature that stores a per-user preference: the first
 time the widget offers the tour to a signed-in user, Redline records the answer

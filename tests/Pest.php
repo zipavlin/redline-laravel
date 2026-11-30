@@ -1,6 +1,8 @@
 <?php
 
 use Firebase\JWT\JWT;
+use Illuminate\Console\Command;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Request as McpRequest;
@@ -10,6 +12,8 @@ use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\RawMessage;
+use Zipavlin\Redline\Commands\DisableCommand;
+use Zipavlin\Redline\Commands\EnableCommand;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Token;
 use Zipavlin\Redline\Models\User;
@@ -309,6 +313,59 @@ function cleanComposerJsonFixtures(): void
     foreach (glob(storage_path('app/composer-json-*')) ?: [] as $file) {
         @unlink($file);
     }
+}
+
+/**
+ * Send a feature command's .env writes to a fixture instead of the host file.
+ */
+trait WritesEnvFixture
+{
+    public function __construct(public string $envFixturePath)
+    {
+        parent::__construct();
+    }
+
+    protected function envFilePath(): string
+    {
+        return $this->envFixturePath;
+    }
+}
+
+class EnvFixtureEnableCommand extends EnableCommand
+{
+    use WritesEnvFixture;
+}
+
+class EnvFixtureDisableCommand extends DisableCommand
+{
+    use WritesEnvFixture;
+}
+
+/**
+ * Bind a feature command fixture writing to `$envPath` under its real command
+ * class name, then rebuild the console app, which was built during boot with
+ * the real command instances.
+ */
+function fakeFeatureCommand(string $fixtureClass, string $envPath): Command
+{
+    $command = new $fixtureClass($envPath);
+
+    app()->instance(get_parent_class($command), $command);
+    app(Kernel::class)->setArtisan(null);
+
+    return $command;
+}
+
+/**
+ * Write a fixture .env with unrelated lines plus an optional feature list.
+ */
+function writeEnvFixture(string $envPath, string $redlineFeatures = ''): void
+{
+    file_put_contents($envPath, implode("\n", array_filter([
+        'APP_NAME=Laravel',
+        'APP_DEBUG=true',
+        $redlineFeatures !== '' ? "REDLINE_FEATURES=$redlineFeatures" : null,
+    ]))."\n");
 }
 
 /**

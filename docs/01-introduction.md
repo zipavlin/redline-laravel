@@ -48,7 +48,8 @@ resolved → done`.
 
 Features are individually switchable. Seven flags - `screenshots`, `videos`,
 `comments`, `mcp`, `walkthrough`, `diagnostics`, and `events` - are all **off** until listed in the `REDLINE_FEATURES` environment
-variable (comma-separated, additive). Enable/toggle with `php artisan redline:enable`.
+variable (comma-separated, additive). Enable with `php artisan redline:enable`, turn features
+off with `php artisan redline:disable`.
 The frontend learns which features are enabled from the public bootstrap endpoint at
 mount time, not from element attributes.
 
@@ -65,9 +66,9 @@ mount time, not from element attributes.
 Only parts of the package are gated by environment:
 
 - **Always available** - `vendor:publish` tags (`redline-assets`, `redline-config`,
-  `redline-script`, `redline-mail-views`) and the seven artisan commands (`redline:install`,
-  `redline:update`, `redline:enable`, `redline:user`, `redline:location`, `redline:mcp`,
-  `redline:remove`).
+  `redline-script`, `redline-mail-views`) and the eight artisan commands (`redline:install`,
+  `redline:update`, `redline:enable`, `redline:disable`, `redline:user`, `redline:location`,
+  `redline:mcp`, `redline:remove`).
 - **Dashboard** - the SPA shell at `/{redline.path}` (default `/redline`) loads when
   the guard is active **and** the request path starts with the redline path.
 - **API routes** - require the guard to be active (`shouldServeRoutes()`);

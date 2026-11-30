@@ -5,7 +5,7 @@ namespace Zipavlin\Redline\Enums;
 enum Feature: string
 {
     // Declaration order is the canonical output order: enabled() filtering,
-    // the redline:enable listing and REDLINE_FEATURES writes all follow it.
+    // the feature listings and REDLINE_FEATURES writes all follow it.
     case SCREENSHOTS = 'screenshots';
     case VIDEOS = 'videos';
     case COMMENTS = 'comments';

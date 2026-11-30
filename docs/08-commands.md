@@ -1,6 +1,6 @@
 # Commands
 
-Redline ships exactly seven artisan commands. They are registered **unconditionally** - in every
+Redline ships exactly eight artisan commands. They are registered **unconditionally** - in every
 environment and regardless of guard, auth, or storage configuration - so setup and teardown always
 work, even before the package is "active" on a given host:
 
@@ -8,7 +8,8 @@ work, even before the package is "active" on a given host:
 |---|---|
 | `php artisan redline:install` | Interactive first-time setup |
 | `php artisan redline:update` | Upgrade an existing install to the package version |
-| `php artisan redline:enable` | List / enable / disable features (writes `REDLINE_FEATURES`) |
+| `php artisan redline:enable` | List / enable features (writes `REDLINE_FEATURES`) |
+| `php artisan redline:disable` | List / disable features (writes `REDLINE_FEATURES`) |
 | `php artisan redline:user` | Create a user directly, any role |
 | `php artisan redline:location` | Batch-move existing reports from one page location to another |
 | `php artisan redline:mcp` | Interactive MCP token wizard / create / list / revoke MCP API tokens |
@@ -211,7 +212,7 @@ The listing reads:
   walkthrough disabled
   diagnostics disabled
 
-  Toggle with `php artisan redline:enable <names>` or `--disable=<names>`.
+  Toggle with `php artisan redline:enable <names>` / `redline:disable <names>`.
 ```
 
 Toggles write the resulting set to `REDLINE_FEATURES` in fixed enum order and echo it
@@ -222,6 +223,21 @@ set - the key is kept so the all-off state is explicit). An unknown feature name
 ```
   Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events.
 ```
+
+## redline:disable
+
+`php artisan redline:disable` is the inverse: it removes names from `REDLINE_FEATURES` and
+never turns anything on. Bare, it prints the same listing as `redline:enable`.
+
+```bash
+php artisan redline:disable                  # list every feature + state
+php artisan redline:disable mcp comments     # disable (comma/space/repeated arguments)
+```
+
+The remaining features keep their enum order. Disabling the last feature writes
+`REDLINE_FEATURES=` - the key is kept and no stray comma is left. An unknown name is an
+error (exit 1) and writes nothing. If the config is cached, restart the app or run
+`php artisan config:clear` so the new list takes effect.
 
 ## redline:mcp
 
@@ -521,6 +537,7 @@ by hand. With `--force`, this prompt is skipped and the package is removed autom
 | `redline:install` | Interactive setup: storage, auth, guard, features, email; writes `.env`, publishes config/assets, adds the composer `post-autoload-dump` hook, creates DB schema, first admin; prints the MCP token/endpoint hints when `mcp` was selected | - |
 | `redline:update` (alias `redline:upgrade`) | Upgrade an existing install: preflight check, pending migrations (+ SQLite backup), assets re-published with `--force`, optional config/mail re-publish, composer hook migration, cache clears; prints the current feature state | `-F`, `--force` - non-interactive (the composer hook migrates silently); published config/mail views left untouched; `--dry-run` - report only; `--no-backup` - skip backup |
 | `redline:enable` | List every feature + state; enable/disable by name in fixed enum order; writes `REDLINE_FEATURES` (key kept even when all off); unknown name exits 1 writing nothing | `feature*` (positional, comma/space separated); `-D`, `--disable=*` |
+| `redline:disable` | List every feature + state; disable by name in fixed enum order; writes `REDLINE_FEATURES` (key kept even when all off); unknown name exits 1 writing nothing | `feature*` (positional, comma/space separated) |
 | `redline:user` | Create/edit/promote a user directly in storage; bypasses auth-provider policies (password min 6) | `--promote`, `--edit` (mutually exclusive) |
 | `redline:location` | Batch-move existing reports from one page location to another after a route rename; exact match on the stored `location`, no other column touched; a re-run with swapped arguments reverses it | `from`, `to` (positional, required); `--dry-run` - count only, mutates nothing; `-F`, `--force` - skip the confirmation |
 | `redline:mcp` | Interactive MCP-token wizard plus create/list/revoke (`redline_tokens`); refuses pending/guest owners; plaintext shown once; roster carries a 4-char identification hint | bare = wizard, `--name=`, `--user=`, `--list`, `--revoke={id}`, `--revoke-all` (needs `--user=`) |

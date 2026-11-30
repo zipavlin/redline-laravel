@@ -174,6 +174,7 @@ The `mcp` feature is **off until listed** - features are additive:
 ```bash
 php artisan redline:enable            # list all features and state
 php artisan redline:enable mcp        # enable; writes REDLINE_FEATURES
+php artisan redline:disable mcp       # disable; writes REDLINE_FEATURES
 php artisan redline:enable --disable=mcp
 ```
 
@@ -267,8 +268,11 @@ php artisan redline:update
 # Create a user / grant admin
 php artisan redline:user
 
-# List / enable / disable features (writes REDLINE_FEATURES)
+# List / enable features (writes REDLINE_FEATURES)
 php artisan redline:enable
+
+# Turn features off (writes REDLINE_FEATURES)
+php artisan redline:disable
 
 # Interactive token wizard / create / list / revoke MCP API tokens
 php artisan redline:mcp
