@@ -7,12 +7,14 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Zipavlin\Redline\Enums\Feature;
 use Zipavlin\Redline\Enums\Operation;
+use Zipavlin\Redline\Events\VideoAttached;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\Events;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
@@ -56,7 +58,11 @@ class VideoActions extends Action
 
         $path = $this->storage->storeVideo($request->file('video'), Str::uuid());
 
-        return app(Video::class)->create(['report_id' => $report->id, 'path' => $path]);
+        $video = app(Video::class)->create(['report_id' => $report->id, 'path' => $path]);
+
+        Events::emit(new VideoAttached($user, $video, $report));
+
+        return $video;
     }
 
     /**

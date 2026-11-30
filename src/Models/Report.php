@@ -117,6 +117,11 @@ class Report extends Model
         return $this->hasMany(Comment::class, 'report_id')->orderBy('created_at');
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class, 'report_id')->orderBy('created_at');
+    }
+
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'redline_members', 'report_id', 'user_id');

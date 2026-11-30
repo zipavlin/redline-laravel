@@ -7,12 +7,14 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Zipavlin\Redline\Enums\Feature;
 use Zipavlin\Redline\Enums\Operation;
+use Zipavlin\Redline\Events\ScreenshotAttached;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\Events;
 use Zipavlin\Redline\Support\MediaFile;
 
 /**
@@ -59,7 +61,11 @@ class ScreenshotActions extends Action
         $id = (string) Str::orderedUuid();
         $path = $this->storage->storeScreenshot($request->file('screenshot'), $id);
 
-        return app(Screenshot::class)->create(['id' => $id, 'report_id' => $report->id, 'path' => $path]);
+        $screenshot = app(Screenshot::class)->create(['id' => $id, 'report_id' => $report->id, 'path' => $path]);
+
+        Events::emit(new ScreenshotAttached($user, $screenshot, $report));
+
+        return $screenshot;
     }
 
     /**

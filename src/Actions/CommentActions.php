@@ -7,11 +7,16 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Zipavlin\Redline\Enums\Feature;
+use Zipavlin\Redline\Events\CommentBodyUpdated;
+use Zipavlin\Redline\Events\CommentCreated;
+use Zipavlin\Redline\Events\CommentDeleted;
+use Zipavlin\Redline\Events\MemberMentioned;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\Events;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 
 /**
@@ -86,7 +91,19 @@ class CommentActions extends Action
             'body' => HtmlSanitizer::clean((string) $validated['body']),
         ]);
 
-        return $comment->fresh()->load('author');
+        $fresh = $comment->fresh();
+
+        if ($fresh !== null) {
+            Events::emit(new CommentCreated($user, $fresh, $report));
+
+            foreach ($this->mentionedUsers($user, $fresh, (string) $fresh->body) as $mentioned) {
+                Events::emit(new MemberMentioned($user, $mentioned, $fresh, $report));
+            }
+
+            $comment = $fresh;
+        }
+
+        return $comment->load('author');
     }
 
     /**
@@ -110,7 +127,21 @@ class CommentActions extends Action
 
         $comment->update($validated);
 
-        return $comment->fresh()->load('author');
+        $fresh = $comment->fresh();
+
+        if ($fresh !== null) {
+            if ($comment->wasChanged('body')) {
+                Events::emit(new CommentBodyUpdated($user, $fresh, $report));
+            }
+
+            foreach ($this->mentionedUsers($user, $fresh, (string) $fresh->body) as $mentioned) {
+                Events::emit(new MemberMentioned($user, $mentioned, $fresh, $report));
+            }
+
+            $comment = $fresh;
+        }
+
+        return $comment->load('author');
     }
 
     /**
@@ -127,6 +158,8 @@ class CommentActions extends Action
         $this->assertRelationship($report, $comment);
 
         $comment->delete();
+
+        Events::emit(new CommentDeleted($user, $comment, $report));
     }
 
     /**

@@ -25,7 +25,7 @@ it('rejects an unknown configured value naming it and the valid ones', function 
 
     expect(fn () => Feature::enabled())->toThrow(
         InvalidArgumentException::class,
-        'Unknown Redline feature(s): videoss. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.',
+        'Unknown Redline feature(s): videoss. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events.',
     );
 });
 
@@ -34,7 +34,7 @@ it('rejects mentions, which is not a feature case', function () {
 
     expect(fn () => Feature::enabled())->toThrow(
         InvalidArgumentException::class,
-        'Unknown Redline feature(s): mentions. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.',
+        'Unknown Redline feature(s): mentions. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events.',
     );
 });
 
@@ -43,7 +43,7 @@ it('rejects the removed files feature with the version 5 remediation', function 
 
     expect(fn () => Feature::enabled())->toThrow(
         InvalidArgumentException::class,
-        'Unknown Redline feature(s): files. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics. '
+        'Unknown Redline feature(s): files. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events. '
         .'Recovery: the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
         .'php artisan redline:enable once the application boots)',
     );

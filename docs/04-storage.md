@@ -8,9 +8,9 @@ storage provider - custom storage backends are **not supported**.
 ## Database storage
 
 `Zipavlin\Redline\Providers\Storage\StorageProvider` - Eloquent models on a
-dedicated SQLite connection named `redline`. All five models
-(`User`, `Report`, `Screenshot`, `Video`, `Comment`) are single concrete
-Eloquent models in `src/Models/`. The report↔user pivot
+dedicated SQLite connection named `redline`. All seven models
+(`User`, `Report`, `Screenshot`, `Video`, `Comment`, `Token`, `Event`) are single
+concrete Eloquent models in `src/Models/`. The report↔user pivot
 (`redline_members`) is a plain `belongsToMany` on the report - it has no model
 of its own.
 
@@ -32,12 +32,19 @@ is already configured (the test suite injects `:memory:` this way).
 
 ### Migrations
 
-- Schema lives in numbered migrations `database/redline/0001_…0013_`
+- Schema lives in numbered migrations `database/redline/0001_…0014_`
   (`0001_create_redline_users_table` …
-  `0013_add_system_to_redline_reports_table`) - numbered, **not** timestamped.
+  `0014_create_redline_events_table`) - numbered, **not** timestamped.
   `0013` replaces the report's flat `browser` column with a nullable
   `system` JSON column, backfilling existing browser data into the new
   `system.browser` / `system.os` sections before dropping the old column.
+  `0014` adds `redline_events`, the append-only event log: uuid `id`,
+  `type`, `report_id`, `subject_type`/`subject_id`, `actor_id`, `context`
+  JSON, `report_snapshot` JSON and `created_at`, indexed on
+  `(report_id, created_at)`, `(type, created_at)` and `(actor_id, created_at)`.
+  `report_id` is nullable and a foreign key to `redline_reports.id` with null on
+  delete, so a deleted report keeps its events with their `report_snapshot`; it is
+  the only foreign key on the table.
 - For a file database the schema is **not** migrated at runtime. Boot only proves
   Redline was installed - it does **not** check per-migration drift. If the database
   file is missing, boot throws:
@@ -60,7 +67,8 @@ is already configured (the test suite injects `:memory:` this way).
   (`REDLINE_SKIP_UPDATE_HOOK` opts out).
 - **A stale-but-installed database boots.** Since boot checks only the base table,
   an install predating a later migration - a missing `redline_members` table, a
-  missing `priority`, `due_at` or `system` column - no longer throws at boot. Keeping the
+  missing `priority`, `due_at` or `system` column, or a missing `redline_events`
+  table - no longer throws at boot. Keeping the
   schema current therefore relies entirely on `redline:update` having run; run it
   (or let the composer hook run it) after every package upgrade.
 - In-memory databases (`:memory:`) auto-migrate at boot - this is how the

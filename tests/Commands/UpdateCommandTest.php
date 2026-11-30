@@ -101,6 +101,19 @@ it('detects and runs a migration the redline database has not applied', function
     expect(Schema::connection('redline')->hasTable('redline_members'))->toBeTrue();
 });
 
+it('creates the events table on an installed database', function () {
+    Schema::connection('redline')->drop('redline_events');
+    DB::connection('redline')->table('migrations')
+        ->where('migration', '0014_create_redline_events_table')
+        ->delete();
+
+    $this->artisan('redline:update --force')
+        ->expectsOutputToContain('0014_create_redline_events_table')
+        ->assertExitCode(0);
+
+    expect(Schema::connection('redline')->hasTable('redline_events'))->toBeTrue();
+});
+
 it('mutates nothing in dry-run mode', function () {
     $this->artisan('redline:update --dry-run')
         ->expectsOutputToContain('Dry run')

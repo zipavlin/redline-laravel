@@ -6,14 +6,17 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Zipavlin\Redline\Enums\Feature;
 use Zipavlin\Redline\Enums\Operation;
+use Zipavlin\Redline\Events\MemberMentioned;
 use Zipavlin\Redline\Exceptions\FeatureDisabled;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Comment;
+use Zipavlin\Redline\Models\Event;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
 use Zipavlin\Redline\Support\CallerResolver;
+use Zipavlin\Redline\Support\Mentions;
 
 /**
  * Base of the Actions layer, shared by the HTTP controllers and the MCP tools;
@@ -59,5 +62,46 @@ abstract class Action
     protected function requestUser(Request $request): ?User
     {
         return CallerResolver::find($request);
+    }
+
+    /**
+     * The users a body newly mentions: the actor and ids with no user behind
+     * them are dropped, and anyone the subject's stored events already name
+     * is not named twice.
+     *
+     * @return list<User>
+     */
+    protected function mentionedUsers(User $actor, Report|Comment $subject, string $body): array
+    {
+        if (! in_array(Feature::EVENTS, Feature::enabled(), true)) {
+            return [];
+        }
+
+        $ids = array_values(array_diff(Mentions::from($body), [(string) $actor->id]));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $known = app(User::class)->whereIn('id', $ids)->get()
+            ->keyBy(fn (User $user): string => (string) $user->id);
+
+        $stored = Event::query()
+            ->where('type', MemberMentioned::TYPE)
+            ->where('subject_type', $subject->getMorphClass())
+            ->where('subject_id', $subject->getKey())
+            ->get(['context'])
+            ->map(fn (Event $event): mixed => $event->context['user_id'] ?? null)
+            ->all();
+
+        $users = [];
+
+        foreach ($ids as $id) {
+            if ($known->has($id) && ! in_array($id, $stored, true)) {
+                $users[] = $known->get($id);
+            }
+        }
+
+        return $users;
     }
 }

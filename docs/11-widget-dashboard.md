@@ -85,7 +85,7 @@ php artisan vendor:publish --tag=redline-assets
 The payload (`src/Http/Controllers/Api/BootstrapController.php`):
 
 - `version` - manifest version (`5`).
-- `features` - enabled features (screenshots/videos/comments/mcp/walkthrough/diagnostics).
+- `features` - enabled features (screenshots/videos/comments/mcp/walkthrough/diagnostics/events).
 - `capabilities` - `auth` (`can_login`, `login_mode`, `can_register`, `fields`, `can_select_role`, `requires_approval`, `requires_email_verification`), `mail.configured`.
 - `csrf` - the `cookie` and `header` names for double-submit CSRF.
 

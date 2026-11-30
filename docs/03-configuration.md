@@ -32,7 +32,7 @@ Every key in `config/redline.php` and the env var that backs it:
 | `REDLINE_COOKIE_SAME_SITE` | `lax` | `SameSite` attribute on the auth and CSRF cookies. |
 | `REDLINE_COOKIE_DOMAIN` | *(none)* | Cookie domain override (default: host-app behavior). |
 | `REDLINE_ALLOWED_ORIGINS` | *(none)* | Escape hatch for cookie-mutation `Origin` checks behind reverse proxies: comma-separated extra origins accepted when the request's scheme+host differs from the browser-visible origin. |
-| `REDLINE_FEATURES` | *(none)* | Comma-separated features to enable. Every feature is **off** until it is listed. Accepted values are exactly `screenshots, videos, comments, mcp, walkthrough, diagnostics` - see [Feature flags](#feature-flags). |
+| `REDLINE_FEATURES` | *(none)* | Comma-separated features to enable. Every feature is **off** until it is listed. Accepted values are exactly `screenshots, videos, comments, mcp, walkthrough, diagnostics, events` - see [Feature flags](#feature-flags). |
 
 Two auth-cookie keys have no env backing and can only be changed by editing the published config: `auth.cookie.name` (default `redline_token`) and the CSRF pair `auth.csrf_cookie` / `auth.csrf_header` (defaults `redline_csrf` / `X-Redline-CSRF`).
 
@@ -172,7 +172,7 @@ Two more serve the MCP endpoint, in pinned order, per [MCP Server](12-mcp.md):
 
 `REDLINE_FEATURES` is a comma-separated, additive list: a feature is **off** unless its value appears. A fresh install therefore enables nothing until `redline:install`, `redline:enable` or a hand edit of `.env` lists some.
 
-Accepted values - exactly these six:
+Accepted values - exactly these seven:
 
 - `screenshots`
 - `videos`
@@ -180,6 +180,7 @@ Accepted values - exactly these six:
 - `mcp` (an MCP server at `/{REDLINE_PATH}/api/mcp` - see [MCP Server](12-mcp.md))
 - `walkthrough` (the widget may run a first-run product walkthrough for authenticated users)
 - `diagnostics` (console errors and failed requests captured from the page and attached to reports - see [Runtime diagnostics](#runtime-diagnostics))
+- `events` (Redline publishes report-scoped writes as Laravel events for host listeners - see [Events](13-events.md))
 
 An unknown value is a config error (`Unknown Redline feature(s): …`) thrown at boot and wherever the list is read - it is never silently dropped. `files` was removed in version 5: a host that still lists it fails at boot with a message naming the value, so remove it from `REDLINE_FEATURES` (or set the list with `php artisan redline:enable` once the application boots), then delete the cached config at `bootstrap/cache/config.php` - `config:clear` cannot run while the application fails to boot.
 

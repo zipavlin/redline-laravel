@@ -12,6 +12,7 @@ enum Feature: string
     case MCP = 'mcp';
     case WALKTHROUGH = 'walkthrough';
     case DIAGNOSTICS = 'diagnostics';
+    case EVENTS = 'events';
 
     /**
      * Features explicitly enabled through config('redline.features'); additive,

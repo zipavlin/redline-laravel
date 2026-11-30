@@ -22,7 +22,7 @@ it('advertises every enabled feature in enum order', function () {
     // The test harness wires all Feature cases on before boot.
     $this->getJson('/redline/api/bootstrap')
         ->assertStatus(200)
-        ->assertJsonPath('features', ['screenshots', 'videos', 'comments', 'mcp', 'walkthrough', 'diagnostics']);
+        ->assertJsonPath('features', ['screenshots', 'videos', 'comments', 'mcp', 'walkthrough', 'diagnostics', 'events']);
 });
 
 it('advertises only the enabled features', function () {

@@ -16,6 +16,13 @@ use Zipavlin\Redline\Enums\Priority;
 use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Enums\Status;
+use Zipavlin\Redline\Events\MemberMentioned;
+use Zipavlin\Redline\Events\ReportBodyUpdated;
+use Zipavlin\Redline\Events\ReportCreated;
+use Zipavlin\Redline\Events\ReportDeleted;
+use Zipavlin\Redline\Events\ReportDueAtChanged;
+use Zipavlin\Redline\Events\ReportPriorityChanged;
+use Zipavlin\Redline\Events\ReportStatusChanged;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Exceptions\InvalidStatusTransition;
 use Zipavlin\Redline\Http\Query\ResourceQuery;
@@ -25,6 +32,7 @@ use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Providers\Storage\StorageProvider;
 use Zipavlin\Redline\RedlineServiceProvider;
 use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\Events;
 use Zipavlin\Redline\Support\HtmlSanitizer;
 use Zipavlin\Redline\Support\SafeLog;
 use Zipavlin\Redline\Support\SystemData;
@@ -156,7 +164,19 @@ class ReportActions extends Action
 
         $this->notifyNewReport($report, $user);
 
-        return $report->fresh();
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            Events::emit(new ReportCreated($user, $fresh));
+
+            foreach ($this->mentionedUsers($user, $fresh, (string) $fresh->body) as $mentioned) {
+                Events::emit(new MemberMentioned($user, $mentioned, $fresh, $fresh));
+            }
+
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -232,7 +252,22 @@ class ReportActions extends Action
 
         $report->update($validated);
 
-        return $report->fresh();
+        $changed = $report->wasChanged();
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            if ($changed) {
+                Events::emit(new ReportBodyUpdated($user, $fresh));
+            }
+
+            foreach ($this->mentionedUsers($user, $fresh, (string) $fresh->body) as $mentioned) {
+                Events::emit(new MemberMentioned($user, $mentioned, $fresh, $fresh));
+            }
+
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -266,7 +301,14 @@ class ReportActions extends Action
 
         $this->assignAcceptor($report, $previous, $target, $user);
 
-        return $report->fresh();
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            Events::emit(new ReportStatusChanged($user, $fresh, $previous, $target));
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -283,9 +325,22 @@ class ReportActions extends Action
             'priority' => ['required', Rule::enum(Priority::class)],
         ]);
 
+        $previous = (string) $report->priority;
+
         $report->update(['priority' => $validated['priority']]);
 
-        return $report->fresh();
+        $changed = $report->wasChanged('priority');
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            if ($changed) {
+                Events::emit(new ReportPriorityChanged($user, $fresh, $previous, $validated['priority']));
+            }
+
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -302,9 +357,23 @@ class ReportActions extends Action
             'due_at' => ['present', 'nullable', 'date'],
         ]);
 
-        $report->update(['due_at' => self::parseDueAt($validated['due_at'])]);
+        $previous = $report->due_at?->toISOString();
+        $dueAt = self::parseDueAt($validated['due_at']);
 
-        return $report->fresh();
+        $report->update(['due_at' => $dueAt]);
+
+        $changed = $report->wasChanged('due_at');
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            if ($changed) {
+                Events::emit(new ReportDueAtChanged($user, $fresh, $previous, $dueAt?->toISOString()));
+            }
+
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -326,7 +395,13 @@ class ReportActions extends Action
 
         $report->update(['pin' => $validated]);
 
-        return $report->fresh();
+        $fresh = $report->fresh();
+
+        if ($fresh !== null) {
+            $report = $fresh;
+        }
+
+        return $report;
     }
 
     /**
@@ -336,12 +411,25 @@ class ReportActions extends Action
     {
         $this->assertAllowed($user, Operation::DELETE, $report);
 
-        $report->load(['screenshot', 'video']);
+        $report->load(['screenshot', 'video', 'author']);
 
         $this->storage->deleteScreenshot($report->screenshot?->path);
         $this->storage->deleteVideo($report->video?->path);
 
+        $snapshot = [
+            'title' => $report->title,
+            'location' => $report->location,
+            'url' => $report->url,
+            'status' => $report->status,
+            'author' => $report->author?->name,
+        ];
+
+        // A query-builder update skips casts; the column holds raw JSON.
+        $report->events()->update(['report_snapshot' => json_encode($snapshot)]);
+
         $report->delete();
+
+        Events::emit(new ReportDeleted($user, $report, $snapshot));
     }
 
     /**

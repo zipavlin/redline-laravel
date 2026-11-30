@@ -83,9 +83,14 @@ return [
         'tools' => [],
     ],
 
+    // Stored event window in days; 0 keeps every event (and still stores them).
+    'events' => [
+        'retention_days' => env('REDLINE_EVENTS_RETENTION_DAYS', 90),
+    ],
+
     // Additive opt-in: a feature is OFF until it is listed here. Comma-separated,
     // lower-case. Valid values: screenshots, videos, comments, mcp, walkthrough,
-    // diagnostics. An unknown value is a config error (thrown at boot and whenever
+    // diagnostics, events. An unknown value is a config error (thrown at boot and whenever
     // the list is read) - it is never silently dropped.
     // Example: REDLINE_FEATURES=screenshots,comments
     'features' => array_values(array_filter(

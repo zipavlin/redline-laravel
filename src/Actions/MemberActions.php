@@ -3,10 +3,13 @@
 namespace Zipavlin\Redline\Actions;
 
 use Illuminate\Http\Request;
+use Zipavlin\Redline\Events\MembersAdded;
+use Zipavlin\Redline\Events\MembersRemoved;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Support\Abilities;
+use Zipavlin\Redline\Support\Events;
 use Zipavlin\Redline\Support\Members;
 
 /**
@@ -32,12 +35,18 @@ class MemberActions extends Action
         // syncWithoutDetaching inserts only the missing pairs and leaves existing
         // ones untouched, so it is additive + idempotent without a unique-constraint
         // exception when a concurrent POST wins the race.
-        $report->members()->syncWithoutDetaching($userIds);
+        $changes = $report->members()->syncWithoutDetaching($userIds);
         // Drops any pre-loaded relation copy so the returned projection reads
         // fresh pairs, never a stale in-memory list.
         $report->unsetRelation('members');
 
-        return Members::forReport($report);
+        $members = Members::forReport($report);
+
+        if ($changes['attached'] !== []) {
+            Events::emit(new MembersAdded($user, $report, array_values($changes['attached'])));
+        }
+
+        return $members;
     }
 
     /**
@@ -52,10 +61,18 @@ class MemberActions extends Action
             throw new ForbiddenAction;
         }
 
+        $existingIds = $report->members()->whereKey($userIds)->pluck('id')->all();
+
         $report->members()->detach($userIds);
         $report->unsetRelation('members');
 
-        return Members::forReport($report);
+        $members = Members::forReport($report);
+
+        if ($existingIds !== []) {
+            Events::emit(new MembersRemoved($user, $report, $existingIds));
+        }
+
+        return $members;
     }
 
     /**

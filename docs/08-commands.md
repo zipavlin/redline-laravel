@@ -36,7 +36,7 @@ Running database migrations …
 
 There is one local backend, so there is no choice and nothing to write to `.env`. The command creates `storage/app/redline/database/`, registers an SQLite
 connection named `redline` pointing at `storage/app/redline/database/redline.db`, and
-runs the numbered migrations (`0001`–`0009`) from
+runs the numbered migrations (`0001`-`0014`) from
 `vendor/zipavlin/redline/database/redline` on it.
 
 ### Step 2 - Auth provider
@@ -220,7 +220,7 @@ set - the key is kept so the all-off state is explicit). An unknown feature name
 (exit 1) and writes nothing:
 
 ```
-  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics.
+  Unknown Redline feature(s): vidoes. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events.
 ```
 
 ## redline:mcp
