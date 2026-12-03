@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Zipavlin\Redline\Enums\Priority;
 use Zipavlin\Redline\Enums\QueryOperator;
 use Zipavlin\Redline\Enums\Status;
@@ -27,6 +28,7 @@ class Report extends Model
 {
     use HasQuerySchema;
     use HasUuids;
+    use SoftDeletes;
 
     protected $connection = 'redline';
 
@@ -53,6 +55,8 @@ class Report extends Model
         // 'datetime' cast reads it in the host's app.timezone and shifts the
         // serialized instant on any non-UTC host.
         'due_at' => UtcDateTime::class,
+        // Declared so the trait's default 'datetime' cast does not win; see due_at.
+        'deleted_at' => UtcDateTime::class,
     ];
 
     /**
@@ -288,6 +292,29 @@ class Report extends Model
                         }
                     },
                 ),
+                // Two-state archive affordance: absent or `=0` leaves the default
+                // live-only scope in place, `=1` asks for archived rows only. Any
+                // other operator or value is a 422, never a silent widening.
+                'archived' => new FilterField(
+                    operators: [QueryOperator::EQ],
+                    normalize: function (mixed $value, string $operator, array &$errors): mixed {
+                        $normalized = is_scalar($value) ? (string) $value : '';
+
+                        if (! in_array($normalized, ['0', '1'], true)) {
+                            $shown = is_scalar($value) ? $normalized : gettype($value);
+                            $errors['filter.archived'] = ["Unknown archived value [{$shown}]. Use [0] or [1]."];
+
+                            return null;
+                        }
+
+                        return $normalized;
+                    },
+                    resolver: function (Builder $query, string $operator, mixed $value): void {
+                        if ($value === '1') {
+                            $query->onlyTrashed();
+                        }
+                    },
+                ),
 
                 // Existence filters: `=1`/`true` -> has(), `=0`/`false` ->
                 // doesntHave(); anything else 422s rather than silently not filtering.
@@ -399,8 +426,8 @@ class Report extends Model
             sortExpressions: [
                 'priority' => "CASE priority WHEN 'low' THEN 0 WHEN 'normal' THEN 1 WHEN 'high' THEN 2 WHEN 'critical' THEN 3 ELSE 1 END",
             ],
-            // `priority` and `due_at` are part of the report's base row, not include-gated.
-            additionalBaseFields: ['priority', 'due_at'],
+            // `priority`, `due_at` and `deleted_at` are part of the report's base row, not include-gated.
+            additionalBaseFields: ['priority', 'due_at', 'deleted_at'],
             // A missing deadline must never sort before a real one; see applySort().
             sortNullsLast: ['due_at'],
         );

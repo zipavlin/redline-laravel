@@ -195,11 +195,19 @@ final class Abilities
     }
 
     /**
+     * An archived report accepts no writes until it is restored.
+     */
+    public static function isWritable(Report $report): bool
+    {
+        return ! $report->trashed();
+    }
+
+    /**
      * HTTP show acknowledges a new report for a developer viewer.
      */
     public static function shouldAutoAcknowledge(User $user, Report $report): bool
     {
-        return self::isDeveloper($user) && $report->status === Status::NEW->value;
+        return self::isDeveloper($user) && ! $report->trashed() && $report->status === Status::NEW->value;
     }
 
     /**

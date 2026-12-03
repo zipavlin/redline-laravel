@@ -75,29 +75,30 @@ Route::prefix(config('redline.path', 'redline').'/api')
             Route::get('report/aggregate', [ReportController::class, 'aggregate']);
             Route::get('report', [ReportController::class, 'index']);
             Route::post('report', [ReportController::class, 'store']);
-            Route::get('report/{report}', [ReportController::class, 'show']);
-            Route::patch('report/{report}', [ReportController::class, 'updateBody']);
-            Route::delete('report/{report}', [ReportController::class, 'destroy']);
-            Route::post('report/{report}/move', [ReportController::class, 'updatePin']);
-            Route::patch('report/{report}/status', [ReportController::class, 'updateStatus']);
-            Route::patch('report/{report}/priority', [ReportController::class, 'updatePriority']);
-            Route::patch('report/{report}/due_at', [ReportController::class, 'updateDueAt']);
+            Route::get('report/{report}', [ReportController::class, 'show'])->withTrashed();
+            Route::patch('report/{report}', [ReportController::class, 'updateBody'])->withTrashed();
+            Route::delete('report/{report}', [ReportController::class, 'destroy'])->withTrashed();
+            Route::post('report/{report}/restore', [ReportController::class, 'restore'])->withTrashed();
+            Route::post('report/{report}/move', [ReportController::class, 'updatePin'])->withTrashed();
+            Route::patch('report/{report}/status', [ReportController::class, 'updateStatus'])->withTrashed();
+            Route::patch('report/{report}/priority', [ReportController::class, 'updatePriority'])->withTrashed();
+            Route::patch('report/{report}/due_at', [ReportController::class, 'updateDueAt'])->withTrashed();
 
-            Route::post('report/{report}/member', [MemberController::class, 'store']);
-            Route::delete('report/{report}/member', [MemberController::class, 'destroy']);
+            Route::post('report/{report}/member', [MemberController::class, 'store'])->withTrashed();
+            Route::delete('report/{report}/member', [MemberController::class, 'destroy'])->withTrashed();
 
-            Route::get('report/{report}/comment', [CommentController::class, 'index']);
-            Route::post('report/{report}/comment', [CommentController::class, 'store']);
-            Route::patch('report/{report}/comment/{comment}', [CommentController::class, 'updateBody']);
-            Route::delete('report/{report}/comment/{comment}', [CommentController::class, 'destroy']);
+            Route::get('report/{report}/comment', [CommentController::class, 'index'])->withTrashed();
+            Route::post('report/{report}/comment', [CommentController::class, 'store'])->withTrashed();
+            Route::patch('report/{report}/comment/{comment}', [CommentController::class, 'updateBody'])->withTrashed();
+            Route::delete('report/{report}/comment/{comment}', [CommentController::class, 'destroy'])->withTrashed();
 
-            Route::get('report/{report}/screenshot', [ScreenshotController::class, 'show']);
-            Route::post('report/{report}/screenshot', [ScreenshotController::class, 'store']);
-            Route::get('report/{report}/screenshot/{screenshot}/binary', [ScreenshotController::class, 'binary']);
+            Route::get('report/{report}/screenshot', [ScreenshotController::class, 'show'])->withTrashed();
+            Route::post('report/{report}/screenshot', [ScreenshotController::class, 'store'])->withTrashed();
+            Route::get('report/{report}/screenshot/{screenshot}/binary', [ScreenshotController::class, 'binary'])->withTrashed();
 
-            Route::get('report/{report}/video', [VideoController::class, 'show']);
-            Route::post('report/{report}/video', [VideoController::class, 'store']);
-            Route::get('report/{report}/video/{video}/binary', [VideoController::class, 'binary']);
+            Route::get('report/{report}/video', [VideoController::class, 'show'])->withTrashed();
+            Route::post('report/{report}/video', [VideoController::class, 'store'])->withTrashed();
+            Route::get('report/{report}/video/{video}/binary', [VideoController::class, 'binary'])->withTrashed();
 
         });
     });

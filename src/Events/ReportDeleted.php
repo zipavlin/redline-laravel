@@ -13,7 +13,7 @@ final class ReportDeleted extends RedlineEvent
      * @param  array<string, mixed>  $snapshot  the report as it was before the delete
      */
     public function __construct(
-        User $actor,
+        ?User $actor,
         Report $report,
         public readonly array $snapshot,
     ) {
@@ -40,6 +40,6 @@ final class ReportDeleted extends RedlineEvent
 
     public function message(): string
     {
-        return $this->actor->name.' deleted report '.$this->reportTitle();
+        return ($this->actor?->name ?? 'The purge command').' deleted report '.$this->reportTitle();
     }
 }

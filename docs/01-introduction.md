@@ -66,9 +66,9 @@ mount time, not from element attributes.
 Only parts of the package are gated by environment:
 
 - **Always available** - `vendor:publish` tags (`redline-assets`, `redline-config`,
-  `redline-script`, `redline-mail-views`) and the eight artisan commands (`redline:install`,
+  `redline-script`, `redline-mail-views`) and the nine artisan commands (`redline:install`,
   `redline:update`, `redline:enable`, `redline:disable`, `redline:user`, `redline:location`,
-  `redline:mcp`, `redline:remove`).
+  `redline:purge`, `redline:mcp`, `redline:remove`).
 - **Dashboard** - the SPA shell at `/{redline.path}` (default `/redline`) loads when
   the guard is active **and** the request path starts with the redline path.
 - **API routes** - require the guard to be active (`shouldServeRoutes()`);

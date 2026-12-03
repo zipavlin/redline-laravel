@@ -46,6 +46,8 @@ class VideoActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $existing = app(Video::class)->where('report_id', $report->id)->first();
 
         if ($existing) {

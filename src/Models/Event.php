@@ -33,7 +33,8 @@ class Event extends Model
 
     public function report(): BelongsTo
     {
-        return $this->belongsTo(Report::class, 'report_id');
+        // Archived rows stay readable, so their events must still reach them.
+        return $this->belongsTo(Report::class, 'report_id')->withTrashed();
     }
 
     public function actor(): BelongsTo

@@ -48,6 +48,8 @@ class ScreenshotActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $existing = app(Screenshot::class)->where('report_id', $report->id)->first();
 
         if ($existing) {

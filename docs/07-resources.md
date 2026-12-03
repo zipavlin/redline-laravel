@@ -193,6 +193,7 @@ All report routes are protected. Route names: only the auth routes and `bootstra
 | GET | `/report/{report}` | `ReportController@show` | VIEW |
 | PATCH | `/report/{report}` | `ReportController@update` | EDIT (author only) |
 | DELETE | `/report/{report}` | `ReportController@destroy` | DELETE (own or admin) |
+| POST | `/report/{report}/restore` | `ReportController@restore` | DELETE (own or admin) |
 | POST | `/report/{report}/move` | `ReportController@move` | `move_pin` (own or developer+) |
 | PATCH | `/report/{report}/status` | `ReportController@status` | `set_status` + transition rules |
 | PATCH | `/report/{report}/priority` | `ReportController@priority` | `assign_priority` (own or developer+) |
@@ -217,15 +218,19 @@ Gates come from `Zipavlin\Redline\Support\Abilities`: the fine-grained report ce
 `Zipavlin\Redline\Models\User::can()`. `UPDATE` remains the facade rollup of the six
 report write cells: developer/admin **or** the report's author; `EDIT` = author only;
 `DELETE` = admin or author; `LIST`/`VIEW`/`CREATE` = any approved role, with the guest's
-`LIST`/`VIEW` forced to its own rows. `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs;
+`LIST`/`VIEW` forced to its own rows. An archived report resolves on every report route
+but refuses every write with `403` through `Abilities::isWritable()`; archive and restore
+are the only state changes it still accepts. `{report}`, `{comment}`, `{screenshot}`, `{video}` are UUIDs;
 nested-child routes also verify the child belongs to the parent report (mismatch → 404).
 
 ### `GET /report` and `GET /report/aggregate`
 
 Grammar-driven collection endpoints - see [Query grammar](#query-grammar). Every role but the
 guest sees **all** reports (no ownership scoping); the guest is forced to its own, and
-`filter[mine]=1` narrows any other caller to their own. `index` accepts `filter[]`, `include[]`,
-`sort[]`, `paginate[]`; `aggregate` accepts `filter[]`, `aggregate[]`, `group_by[]`.
+`filter[mine]=1` narrows any other caller to their own. Archived reports are excluded
+from both endpoints by default; `filter[archived]=1` lists only them. `index` accepts
+`filter[]`, `include[]`, `sort[]`, `paginate[]`; `aggregate` accepts `filter[]`,
+`aggregate[]`, `group_by[]`.
 
 > The `system` include is developer-only (`Abilities::canViewSystem()`), and
 > `browser.user_agent` is stripped from it regardless of role - a privacy rule
@@ -300,11 +305,24 @@ else's body.
 
 ### `DELETE /report/{report}`
 
-Delete the report **and its associated media files** (screenshot/video paths), own or
-admin. The report's `redline_members` rows are removed by the foreign key's
-`ON DELETE CASCADE`.
+Archive the report, own or admin. The row stays, marked by `deleted_at`; its comments,
+members, media and events stay readable on every direct read, and nothing is removed
+from disk. The report leaves the lists, aggregates and status counts - the MCP
+`report_list` included - until `filter[archived]=1` asks for it.
 
-- `204` No Content.
+- `204` No Content. Repeating the call is a `204` no-op.
+
+Removing a report for good is `php artisan redline:purge {report}` - CLI only, never a
+route. See [Commands](08-commands.md).
+
+### `POST /report/{report}/restore`
+
+Return an archived report to the working list. The gate is the archive's own (`DELETE`:
+own or admin), and the call takes no body.
+
+- `200` - the fresh report, with `deleted_at` `null`.
+- Restoring a live report is a `200` no-op.
+- Until it is restored, an archived report refuses every other write with `403`.
 
 ### `POST /report/{report}/move`
 
@@ -575,7 +593,7 @@ GET /redline/api/report
 | Group | Meaning |
 |---|---|
 | `filter` | Constrain rows. Whitelisted per resource (`Report::querySchema()`). |
-| `include` | Add attributes/relationships to **every** row. This is how the widget and dashboard get different payloads from one endpoint - the widget asks for `pin,element`, the dashboard for `comments:count,screenshot:exists`. There is no implicit per-client mode. Base row is always `id`, `status`, `created_at` (plus any resource-specific base fields such as report `priority` and `due_at`); everything else - including `body` and `author` - is include-gated, same as any other field. |
+| `include` | Add attributes/relationships to **every** row. This is how the widget and dashboard get different payloads from one endpoint - the widget asks for `pin,element`, the dashboard for `comments:count,screenshot:exists`. There is no implicit per-client mode. Base row is always `id`, `status`, `created_at` (plus any resource-specific base fields such as report `priority`, `due_at` and `deleted_at` - `null` while live); everything else - including `body` and `author` - is include-gated, same as any other field. |
 | `sort` | `sort[<attribute>]=asc\|desc`. Repeat for multi-key; first key wins ties. Falls back to the resource's `$defaultSort` when omitted. |
 | `paginate` | `paginate[per_page]` and `paginate[page]`. Omitting `per_page` **entirely** returns every matching row (bounded only by the optional `config('redline.api.max_rows')` ceiling, off by default) - an EXPLICIT `per_page` is still capped at 100. |
 
@@ -681,6 +699,7 @@ Filters:
 | `member` | relation set (`eq`,`not`,`in`,`not_in`,`exists`) | relation over the member pivot: bare/`member.id` = the related user's id; `:in`/`:not`/`:not_in` over that. `:not`/`:not_in` negate the **whole** membership predicate ("has no such member"), not an inner column comparison. `:exists` = has/doesn't have any member. **No nested attribute delegation** - `member.name:like` / `member.name:eq` 422s |
 | `search` | `like` only | virtual OR-field: `body` OR `location` LIKE `%value%` |
 | `mine` | `eq` only | truthy → `author_id = current user` |
+| `archived` | `eq` only | two-state archive target: absent or `0` = live reports only, `1` = archived reports only. Any other operator (`:not`, `:in`, ...) or value 422 |
 | `screenshot` | `exists` only | has/doesn't have a screenshot |
 | `video` | `exists` only | has/doesn't have a video |
 | `comments` | `exists` only | has/doesn't have comments |
@@ -797,12 +816,12 @@ All error responses are JSON unless noted. The two envelope shapes:
 | `200` | success (collections use `{ data, meta }`, see envelopes) |
 | `201` | created (report, comment, screenshot, video, user) |
 | `202` | account pending - register/login returned `{ "errors": [...], "pending": true }` |
-| `204` | deleted (report, comment, user) |
+| `204` | archived (report), deleted (comment, user) |
 | `403` | unauthenticated/auth-denied on the API surface: `{ "message": "Invalid or expired token." }` / `{ "message": "Unauthenticated." }` with `"error": "unauthenticated"` (missing token, bad signature/expiry, `token_version` mismatch, pending user) - plus ordinary forbidden without the marker: `"Forbidden."`, `"Admin access required."`, `"Invalid status transition."`, `"Feature disabled."`, `"Registration not allowed."`, `"Login not available via this provider."`, `"Forbidden origin."` |
 | `401` | MCP endpoint only (`{redline.path}/api/mcp`): `{ "message": ... }` alongside laravel/mcp's `WWW-Authenticate` Bearer challenge - the API surface never answers a browser fetch with 401 (contract v3) |
 | `404` | not found, including parent/child mismatch on nested routes and missing media rows |
 | `409` | **duplicate media** - `{ "message": "Screenshot already exists for this report." }` / `{ "message": "Video already exists for this report." }` (one media per report) |
-| `422` | validation / grammar - never a silent ignore: unknown or non-whitelisted group, target, operator, or attribute; invalid operator for a field; `per_page` outside 1–100; `page` < 1; unknown status/group; unknown priority value; unknown due state; two `group_by` columns; last-admin protection on user endpoints |
+| `422` | validation / grammar - never a silent ignore: unknown or non-whitelisted group, target, operator, or attribute; invalid operator for a field; `per_page` outside 1–100; `page` < 1; unknown status/group; unknown priority value; unknown due state; unsupported `filter[archived]` shape (any operator but `=`, any value but `0`/`1`); two `group_by` columns; last-admin protection on user endpoints |
 | `429` | rate limit - `redline-auth` or `redline-bootstrap`; response includes `Retry-After` |
 
 Grammar-specific guarantees (from `ResourceQuery`): violations are collected across the

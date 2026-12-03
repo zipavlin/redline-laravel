@@ -48,7 +48,7 @@ trait CanResolveReport
             );
         }
 
-        $report = app(Report::class)->find($id);
+        $report = app(Report::class)->withTrashed()->find($id);
 
         if ($report === null) {
             throw new InvalidArgumentException('No report found for ['.$id.'].');

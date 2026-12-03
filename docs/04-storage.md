@@ -32,9 +32,9 @@ is already configured (the test suite injects `:memory:` this way).
 
 ### Migrations
 
-- Schema lives in numbered migrations `database/redline/0001_…0014_`
+- Schema lives in numbered migrations `database/redline/0001_…0016_`
   (`0001_create_redline_users_table` …
-  `0014_create_redline_events_table`) - numbered, **not** timestamped.
+  `0016_make_redline_events_actor_id_nullable`) - numbered, **not** timestamped.
   `0013` replaces the report's flat `browser` column with a nullable
   `system` JSON column, backfilling existing browser data into the new
   `system.browser` / `system.os` sections before dropping the old column.
@@ -43,8 +43,12 @@ is already configured (the test suite injects `:memory:` this way).
   JSON, `report_snapshot` JSON and `created_at`, indexed on
   `(report_id, created_at)`, `(type, created_at)` and `(actor_id, created_at)`.
   `report_id` is nullable and a foreign key to `redline_reports.id` with null on
-  delete, so a deleted report keeps its events with their `report_snapshot`; it is
+  delete, so an archived report keeps its events anchored and a purged one keeps
+  them with `report_id` null and the snapshot written at purge time; it is
   the only foreign key on the table.
+  `0015` adds the indexed, nullable `redline_reports.deleted_at` archive marker.
+  `0016` makes `redline_events.actor_id` nullable: a CLI purge has no Redline user
+  behind it.
 - For a file database the schema is **not** migrated at runtime. Boot only proves
   Redline was installed - it does **not** check per-migration drift. If the database
   file is missing, boot throws:
@@ -134,7 +138,8 @@ inside the auth + CSRF middleware group:
 - `GET /redline/api/report/{report}/video/{video}/binary`
 
 `VIEW` permission is required. There are no public routes for these files.
-Deleting a report also deletes its screenshot/video files from disk.
+Archiving a report leaves its screenshot/video files on disk; `redline:purge` deletes
+them for one report, and `redline:remove` wipes the whole storage directory.
 
 ## Backup & git
 

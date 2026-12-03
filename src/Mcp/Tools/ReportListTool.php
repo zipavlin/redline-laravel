@@ -72,6 +72,8 @@ class ReportListTool extends Tool
                 ->enum(['low', 'normal', 'high', 'critical'])
                 ->description('Filter by triage priority.'),
             'mine' => $schema->boolean()->description('Scope to reports authored by the token user.'),
+            'archived' => $schema->boolean()
+                ->description('List archived reports instead of live ones. Absent or false lists live reports only.'),
             'search' => $schema->string()->description('Contains-match body and location text.'),
             'sort' => $schema->string()
                 ->description('Sort as <attribute>:asc|desc, e.g. [created_at:desc]. Sortable: created_at, status, location, priority (enum-ordered), due_at.'),
@@ -128,6 +130,10 @@ class ReportListTool extends Tool
 
         if (FilterField::truthy($arguments['mine'] ?? null)) {
             $filters['mine'] = '1';
+        }
+
+        if (FilterField::truthy($arguments['archived'] ?? null)) {
+            $filters['archived'] = '1';
         }
 
         if ($filters !== []) {

@@ -32,7 +32,7 @@ class LocationCommand extends Command
             return self::FAILURE;
         }
 
-        $count = Report::query()->where('location', $from)->count();
+        $count = Report::withTrashed()->where('location', $from)->count();
 
         if ($count === 0) {
             $this->error("  Nothing is stored at {$from} - no reports to move.");
@@ -56,7 +56,7 @@ class LocationCommand extends Command
             return self::SUCCESS;
         }
 
-        $moved = Report::query()->where('location', $from)->update(['location' => $to]);
+        $moved = Report::withTrashed()->where('location', $from)->update(['location' => $to]);
 
         $this->line('');
         $this->line("  <fg=green>✓</> Moved {$moved} report(s) from {$from} to {$to}.");

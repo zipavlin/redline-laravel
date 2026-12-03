@@ -15,13 +15,13 @@ Composer package `zipavlin/redline` — the Laravel backend for Redline: REST AP
 
 ## Where things are
 
-- Storage: a single `StorageProvider` (Eloquent + dedicated SQLite connection at `storage/app/redline/database/redline.db`). Requires `pdo_sqlite`. Migrations in `database/redline/` are numbered `0001_`-`0014_` (not timestamped; `0010` added `redline_tokens` + `redline_users.password_epoch`, `0011` the trailing user flag, `0012` `walkthrough_seen`, `0013` `redline_reports.system`, `0014` `redline_events`). File-DB boot verifies only the file and `redline_reports` exist — schema currency is `redline:install` / `redline:update`'s job; `ensureSchema()` never checks per-migration drift. In-memory test databases migrate automatically.
-- Query grammar: generic `filter[]/include[]/sort[]/paginate[]/aggregate[]/group_by[]` REST grammar in `src/Http/Query/`, entry point `ResourceQuery::from($model, $request)`; each model defines `querySchema()` (one example: `Report.members`, `filter[member:not]` negates the whole membership predicate; `filter[member.name:like]` is intentionally unsupported and 422s).
+- Storage: a single `StorageProvider` (Eloquent + dedicated SQLite connection at `storage/app/redline/database/redline.db`). Requires `pdo_sqlite`. Migrations in `database/redline/` are numbered `0001_`-`0016_` (not timestamped; `0010` added `redline_tokens` + `redline_users.password_epoch`, `0011` the trailing user flag, `0012` `walkthrough_seen`, `0013` `redline_reports.system`, `0014` `redline_events`, `0015` `redline_reports.deleted_at` (the archive marker), `0016` makes `redline_events.actor_id` nullable for the CLI purge). File-DB boot verifies only the file and `redline_reports` exist — schema currency is `redline:install` / `redline:update`'s job; `ensureSchema()` never checks per-migration drift. In-memory test databases migrate automatically.
+- Query grammar: generic `filter[]/include[]/sort[]/paginate[]/aggregate[]/group_by[]` REST grammar in `src/Http/Query/`, entry point `ResourceQuery::from($model, $request)`; each model defines `querySchema()` (one example: `Report.members`, `filter[member:not]` negates the whole membership predicate; `filter[member.name:like]` is intentionally unsupported and 422s; `filter[archived]` is the two-state archive target - absent or `=0` live rows, `=1` archived only, any other operator or value 422).
 - Members pivot: plain `belongsToMany` `redline_members` (`Report::members()` → `User`), composite PK `(report_id, user_id)`, real FKs with `CASCADE` — cleanup delegated to the database. `POST/DELETE /report/{report}/member` (body `{"user_ids": [...]}`) are `Operation::UPDATE`-gated (developer/admin/author; DELETE also an eligible non-guest member removing exactly themselves); both respond `{ "members": [...] }` through the shared `Support\Members::forReport()` projection so all surfaces stay consistent.
 - Mail views `resources/views/mail/`: `new-report`, `password-reset`, `user-invitation`, `verify`, `registration-approved`. `REDLINE_MAIL` kill switch; sends are best-effort and never fail a request.
 - Features: `REDLINE_FEATURES` comma-separated opt-in; an unknown value throws at boot; `redline:enable` / `redline:disable` list and toggle.
-- Events: concrete event classes in `src/Events/` over the `RedlineEvent` base (`ShouldDispatchAfterCommit`); the actions emit through `Support\Events::emit`, the single `events`-feature gate, which stores the row on the redline connection, attaches it to the event as `record` and only then dispatches; the store and the retention prune (past `redline.events.retention_days`, behind a daily `Cache::add`) are best-effort and never fail the write. `Event::report()` / `Event::actor()` and `Report::events()` relate the log to its rows; the table's only FK is nullable `report_id` (`nullOnDelete`), and `delete()` snapshots the report (title, location, url, status, author) onto its events before deleting, so `ReportDeleted` carries that snapshot and its stored row keeps `report_id` null.
-- Artisan commands (exactly eight): `redline:install`, `redline:update` (alias `redline:upgrade`), `redline:enable`, `redline:disable`, `redline:user`, `redline:location`, `redline:mcp`, `redline:remove`. No `redline:list`, no `redline:dev`.
+- Events: concrete event classes in `src/Events/` over the `RedlineEvent` base (`ShouldDispatchAfterCommit`); the actions emit through `Support\Events::emit`, the single `events`-feature gate, which stores the row on the redline connection, attaches it to the event as `record` and only then dispatches; the store and the retention prune (past `redline.events.retention_days`, behind a daily `Cache::add`) are best-effort and never fail the write. `Event::report()` / `Event::actor()` and `Report::events()` relate the log to its rows; the table's only FK is nullable `report_id` (`nullOnDelete`). Archiving and restoring publish `ReportArchived` / `ReportRestored` at KEY and leave the log anchored; `ReportDeleted` is emitted only by `ReportActions::purge()` with a null actor (the base's one sanctioned widening) after it writes the snapshot (title, location, url, status, author) onto the report's event rows - the purge snapshot is the only non-null value `report_snapshot` ever holds - and force-deletes the row, so its stored row keeps `report_id` null.
+- Artisan commands (exactly nine): `redline:install`, `redline:update` (alias `redline:upgrade`), `redline:enable`, `redline:disable`, `redline:user`, `redline:location`, `redline:purge`, `redline:mcp`, `redline:remove`. No `redline:list`, no `redline:dev`.
 
 ## Running and verifying
 
@@ -56,9 +56,9 @@ The package is **not** "completely inert outside staging". Only parts of it are 
 - **Always registered**, regardless of environment: `vendor:publish` tags
   (`redline-assets` → `public/vendor/redline`, `redline-config` → `config/redline.php`,
   `redline-script` → `resources/views/vendor/redline/script.blade.php`,
-  `redline-mail-views` → `resources/views/vendor/redline/mail`) and the 8 artisan commands
+  `redline-mail-views` → `resources/views/vendor/redline/mail`) and the 9 artisan commands
   (`redline:install`, `redline:update`, `redline:user`, `redline:location`,
-  `redline:mcp`, `redline:remove`, `redline:enable`, `redline:disable`).
+  `redline:purge`, `redline:mcp`, `redline:remove`, `redline:enable`, `redline:disable`).
 - **Loaded whenever a local storage provider is active**: the dashboard shell
   (`routes/web.php` catch-all serving the SPA at `/{redline.path}`, default `/redline`).
 - **Route caching IS supported**: the package route files AND the MCP route register in
@@ -133,7 +133,7 @@ config and no custom-provider seam.
 
 | Provider | Backing | Notes |
 |---|---|---|
-| `StorageProvider` | Eloquent + own SQLite connection at `storage/app/redline/database/redline.db` | Requires `pdo_sqlite`. Numbered migrations `database/redline/0001_…0014_`. **Not** auto-migrated at runtime: for a file database boot only verifies the file exists and `redline_reports` is present (a `RuntimeException` pointing at `php artisan redline:install` otherwise). It does **not** check per-migration drift - keeping an installed schema current is `redline:update`'s job, wired as a composer `post-package-update` listener (`Zipavlin\Redline\ComposerHook`, `REDLINE_SKIP_UPDATE_HOOK` opts out). In-memory test databases migrate automatically. |
+| `StorageProvider` | Eloquent + own SQLite connection at `storage/app/redline/database/redline.db` | Requires `pdo_sqlite`. Numbered migrations `database/redline/0001_…0016_`; `0015` adds the archive marker `redline_reports.deleted_at`, `0016` makes `redline_events.actor_id` nullable. **Not** auto-migrated at runtime: for a file database boot only verifies the file exists and `redline_reports` is present (a `RuntimeException` pointing at `php artisan redline:install` otherwise). It does **not** check per-migration drift - keeping an installed schema current is `redline:update`'s job, wired as a composer `post-package-update` listener (`Zipavlin\Redline\ComposerHook`, `REDLINE_SKIP_UPDATE_HOOK` opts out). In-memory test databases migrate automatically. |
 
 ### Query grammar - `src/Http/Query/`
 
@@ -152,10 +152,27 @@ manage users.
 - `ParsedQuery` - immutable result; controllers call `->rows()` / `->aggregate()` /
   `->statusCounts()`.
 
+The report `archived` target is the one two-state filter: absent or `=0` leaves the
+live-only default scope, `=1` switches to archived rows (`onlyTrashed()`), and any other
+operator or value is a 422. No surface gets a second way to ask for archived rows.
+
 Role-gated grammar targets consult the seam's named predicates, never an inlined role
 read: `Abilities::canViewUserEmail()` gates the user `email` include/filter and the
 email branch of the user search box (a denied include is a 422), and
 `Abilities::canViewSystem()` gates the report `system` include (a silent omission).
+
+### Report archive - the row lifecycle
+
+`Report` uses `SoftDeletes` on `redline_reports.deleted_at` (migration `0015`, indexed);
+the column moves only through the framework's `delete()` / `restore()` / `forceDelete()`.
+`DELETE /report/{report}` archives and `POST /report/{report}/restore` brings the row
+back, both gated by the same `DELETE` cell. Every other write against an archived report
+answers 403 through `Abilities::isWritable()` (`Action::assertWritable()`), and `PATCH`ing
+a trashed report never acknowledges it. Archived rows stay readable by id - the report
+routes, `Mcp\Concerns\CanResolveReport::resolveReport()` and `redline:location` chain
+`->withTrashed()` - and stay out of the grammar's default reads through the global scope;
+`filter[archived]=1` asks for them. `ReportActions::purge()`, reached only by
+`redline:purge`, is the one path that removes a row for good.
 
 ### Report members - `redline_members` pivot
 
@@ -258,7 +275,7 @@ supported (no `relatedSchema` on that filter) and 422s, as intended.
   features include `mcp`. New `redline:enable` command lists/toggles features and
   `redline:disable` turns them off; `redline:update` prints the current feature state.
   Commands: `redline:install`, `redline:update`, `redline:enable`, `redline:disable`,
-  `redline:user`, `redline:location`, `redline:mcp`, `redline:remove` (eight, not six).
+  `redline:user`, `redline:location`, `redline:purge`, `redline:mcp`, `redline:remove` (nine, not six).
 - MCP API tokens: `rlm_` + 40 hex chars, sha-256-hashed in `redline_tokens`
   (migration `0010`, also adds `redline_users.password_epoch`). Issued only by
   `redline:mcp`; refused for pending/guest users; plaintext shown once.
@@ -307,7 +324,8 @@ from element attributes.
   and the composer `post-package-update` hook (neither clobbered under `--force`);
   flags `--force`, `--dry-run`, `--no-backup`.
 - `redline:user` - create/edit/promote users directly in storage (create blocked under `LaravelAuthProvider`); flags `--promote`, `--edit` (mutually exclusive).
-- `redline:location` - batch-rename the `location` of existing reports from one page to another after a route rename: `redline:location {from} {to}`, flags `--dry-run` and `--F|force`; exact match on the stored `location`, no other column touched; zero matches exits 1.
+- `redline:location` - batch-rename the `location` of existing reports from one page to another after a route rename: `redline:location {from} {to}`, flags `--dry-run` and `--F|force`; exact match on the stored `location`, no other column touched; zero matches exits 1; archived rows are renamed too.
+- `redline:purge` - the only path that removes a report for good: `redline:purge {report}` resolves archived and live rows, confirms unless `--F|force`, writes the report snapshot onto its event rows, deletes the screenshot/video files, force-deletes the row (the events FK nulls `report_id`) and emits `ReportDeleted` with a null actor; an unknown or non-UUID id exits 1.
 - `redline:remove` - wipe all redline data (including the composer hook entry), removes redline from the project.
 - `redline:mcp` - MCP API tokens in `redline_tokens`: bare = interactive wizard
   (pick an approved non-guest user; roster of active tokens → add/revoke; agent
@@ -357,7 +375,7 @@ type hint) because `composer/composer` is not installed here; it runs
 - PHP: PSR-4 `Zipavlin\Redline\` → `src/`; tests `Zipavlin\Redline\Tests\` → `tests/`.
 - Linting: Pint (Laravel defaults; no custom `pint.json`).
 - EditorConfig: LF line endings, 4-space indent, UTF-8.
-- Migrations numbered (`0001_`-`0014_`) in `database/redline/`, not timestamped; created
+- Migrations numbered (`0001_`-`0016_`) in `database/redline/`, not timestamped; created
   by `redline:install` for file databases, auto-run for in-memory test DBs. `ensureSchema()`
   never checks for per-migration drift - never add a per-migration guard there.
 - Built IIFE bundles in `public/` **are committed**.

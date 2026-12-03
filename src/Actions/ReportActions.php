@@ -5,6 +5,7 @@ namespace Zipavlin\Redline\Actions;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -17,11 +18,13 @@ use Zipavlin\Redline\Enums\QueryCapability;
 use Zipavlin\Redline\Enums\Role;
 use Zipavlin\Redline\Enums\Status;
 use Zipavlin\Redline\Events\MemberMentioned;
+use Zipavlin\Redline\Events\ReportArchived;
 use Zipavlin\Redline\Events\ReportBodyUpdated;
 use Zipavlin\Redline\Events\ReportCreated;
 use Zipavlin\Redline\Events\ReportDeleted;
 use Zipavlin\Redline\Events\ReportDueAtChanged;
 use Zipavlin\Redline\Events\ReportPriorityChanged;
+use Zipavlin\Redline\Events\ReportRestored;
 use Zipavlin\Redline\Events\ReportStatusChanged;
 use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Exceptions\InvalidStatusTransition;
@@ -246,6 +249,7 @@ class ReportActions extends Action
     public function updateBody(Report $report, User $user, array $payload): Report
     {
         $this->assertAllowed($user, Operation::EDIT, $report);
+        $this->assertWritable($report);
 
         $validated = Validator::make($payload, ['body' => ['required', 'string']])->validate();
         $validated['body'] = HtmlSanitizer::clean((string) $validated['body']);
@@ -285,6 +289,8 @@ class ReportActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $validated = Validator::make(['status' => $statusValue], [
             'status' => ['required', Rule::enum(Status::class)],
         ])->validate();
@@ -321,6 +327,8 @@ class ReportActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $validated = $request->validate([
             'priority' => ['required', Rule::enum(Priority::class)],
         ]);
@@ -352,6 +360,8 @@ class ReportActions extends Action
         if (! Abilities::allows($user, 'report', 'assign_due_at', $report->author_id)) {
             throw new ForbiddenAction;
         }
+
+        $this->assertWritable($report);
 
         $validated = $request->validate([
             'due_at' => ['present', 'nullable', 'date'],
@@ -385,6 +395,8 @@ class ReportActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $validated = $request->validate([
             'x' => ['required', 'numeric'],
             'y' => ['required', 'numeric'],
@@ -405,16 +417,44 @@ class ReportActions extends Action
     }
 
     /**
-     * Deletes a report and its media files; member rows cascade in the database.
+     * Archives a report: the row, its media and its history stay, and a repeat call is a no-op.
      */
     public function delete(Report $report, User $user): void
     {
         $this->assertAllowed($user, Operation::DELETE, $report);
 
-        $report->load(['screenshot', 'video', 'author']);
+        if ($report->trashed()) {
+            return;
+        }
 
-        $this->storage->deleteScreenshot($report->screenshot?->path);
-        $this->storage->deleteVideo($report->video?->path);
+        $report->delete();
+
+        Events::emit(new ReportArchived($user, $report));
+    }
+
+    /**
+     * Returns an archived report to the working list; a live report is left as it is.
+     */
+    public function restore(Report $report, User $user): Report
+    {
+        $this->assertAllowed($user, Operation::DELETE, $report);
+
+        if ($report->trashed()) {
+            $report->restore();
+
+            Events::emit(new ReportRestored($user, $report));
+        }
+
+        return $report->fresh() ?? $report;
+    }
+
+    /**
+     * Removes a report for good: the snapshot and the row delete commit together, and
+     * the media files go last so a failure cannot leave a surviving report without them.
+     */
+    public function purge(Report $report): void
+    {
+        $report->load(['screenshot', 'video', 'author']);
 
         $snapshot = [
             'title' => $report->title,
@@ -424,12 +464,25 @@ class ReportActions extends Action
             'author' => $report->author?->name,
         ];
 
-        // A query-builder update skips casts; the column holds raw JSON.
-        $report->events()->update(['report_snapshot' => json_encode($snapshot)]);
+        $screenshot = $report->screenshot?->path;
+        $video = $report->video?->path;
 
-        $report->delete();
+        DB::connection('redline')->transaction(function () use ($report, $snapshot): void {
+            // The rows are still reachable here; a query-builder update skips casts,
+            // so the column holds raw JSON.
+            $report->events()->update(['report_snapshot' => json_encode($snapshot)]);
 
-        Events::emit(new ReportDeleted($user, $report, $snapshot));
+            $report->forceDelete();
+        });
+
+        try {
+            $this->storage->deleteScreenshot($screenshot);
+            $this->storage->deleteVideo($video);
+        } catch (Throwable $e) {
+            SafeLog::warning('redline: purge left media behind ('.$report->id.'): '.$e::class);
+        }
+
+        Events::emit(new ReportDeleted(null, $report, $snapshot));
     }
 
     /**

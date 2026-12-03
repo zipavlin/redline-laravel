@@ -15,6 +15,7 @@ use Zipavlin\Redline\Models\Report;
 use Zipavlin\Redline\Models\Screenshot;
 use Zipavlin\Redline\Models\User;
 use Zipavlin\Redline\Models\Video;
+use Zipavlin\Redline\Support\Abilities;
 use Zipavlin\Redline\Support\CallerResolver;
 use Zipavlin\Redline\Support\Mentions;
 
@@ -31,6 +32,16 @@ abstract class Action
     protected function assertAllowed(?User $user, Operation $operation, null|Comment|Report $model = null): void
     {
         if ($user === null || ! $user->can($operation, $model)) {
+            throw new ForbiddenAction;
+        }
+    }
+
+    /**
+     * Refuses any write against an archived report, whatever the caller may otherwise do.
+     */
+    protected function assertWritable(Report $report): void
+    {
+        if (! Abilities::isWritable($report)) {
             throw new ForbiddenAction;
         }
     }

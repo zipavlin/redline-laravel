@@ -81,6 +81,8 @@ class CommentActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $this->assertReportView($user, $report);
 
         $validated = Validator::make($payload, self::createRules())->validate();
@@ -118,6 +120,8 @@ class CommentActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         $this->assertReportView($user, $report);
 
         $this->assertRelationship($report, $comment);
@@ -152,6 +156,8 @@ class CommentActions extends Action
         if (! Abilities::allows($user, 'comment', 'delete', $comment->author_id)) {
             throw new ForbiddenAction;
         }
+
+        $this->assertWritable($report);
 
         $this->assertReportView($user, $report);
 

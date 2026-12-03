@@ -10,6 +10,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
 use Zipavlin\Redline\Actions\ReportActions;
 use Zipavlin\Redline\Enums\Status;
+use Zipavlin\Redline\Exceptions\ForbiddenAction;
 use Zipavlin\Redline\Http\Query\FilterField;
 use Zipavlin\Redline\Mcp\Concerns\CanBuildQueryRequests;
 use Zipavlin\Redline\Mcp\Concerns\CanMapActionErrors;
@@ -113,7 +114,11 @@ class ReportGetTool extends Tool
                     return Response::error('Only developers may mark a report noticed.');
                 }
 
-                if ($report->status === Status::NEW->value) {
+                if (! Abilities::isWritable($report)) {
+                    throw new ForbiddenAction;
+                }
+
+                if (Abilities::shouldAutoAcknowledge($user, $report)) {
                     $this->actions->updateStatus($report, $user, Status::NOTICED->value);
                 }
             }

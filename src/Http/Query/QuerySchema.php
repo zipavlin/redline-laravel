@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Wire format, the invariants a caller cannot infer from this class:
  * - `filter[status]` takes a group or a concrete status: unresolved covers new/noticed/progress,
  *   resolved covers resolved/done, done is only done - so `=resolved` is a superset of `=done`.
+ * - `filter[archived]` is the report archive's two-state target: absent or `=0` leaves the
+ *   live-only default scope, `=1` switches to archived rows. Any other operator or value is
+ *   a 422, never a silent widening.
  * - Aggregates live on `/aggregate`, never on index(): the row response type must not change with
  *   `filter[status]`, and the report tab counts must ignore it so the tabs do not jump.
  * - An explicit `paginate[per_page]` is capped at 100; omitting it returns every matching row.

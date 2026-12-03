@@ -2,6 +2,8 @@
 
 ## Added
 
+- **Deleting a report archives it** - the report leaves the working list but stays readable with its comments, members, media and history; `POST /report/{report}/restore` brings it back, and `filter[archived]=1` lists the archived ones.
+- **`redline:purge`** - `php artisan redline:purge {report}` removes one report and its media for good from the command line; no route, MCP tool or dashboard action can do that.
 - **Ship your own script with the widget** - publish `php artisan vendor:publish --tag=redline-script` and the script renders before the widget, where it can add your own sections to a report's system data.
 - **Move reports to a new page location** - after a route rename, `php artisan redline:location /old-path /new-path` moves its reports; `--dry-run` shows the count first.
 - **Per-user opt-out of new-report emails** - developers and admins can switch new-report notifications off for themselves.
@@ -15,6 +17,8 @@
 
 ## Changed
 
+- **`ReportDeleted` now means a purge** - **breaking** for listeners: it fires only from `redline:purge` and carries no `actor`; listen to the new `ReportArchived` and `ReportRestored` for working-list changes.
+- **Archived reports are read-only** - until it is restored, an archived report answers 403 to a comment, status, priority, due-date, pin, member or attachment write.
 - **Guest mode is gone** - **breaking**: anonymous reporting no longer exists, so remove the `REDLINE_AUTH_GUEST*` variables from the host.
 - **Guests are normal accounts** - a guest signs in like anyone else and can only create reports, see, edit and comment on its own, and it cannot change status, assign members, set priority or due dates. Create guest accounts with the new `REDLINE_AUTH_PIN_GUEST` PIN.
 - **The unused `files` feature is gone** - **breaking**: remove `files` from `REDLINE_FEATURES` (and from a cached config) before upgrading; Redline refuses to boot while it is listed. The API now advertises contract version 5.

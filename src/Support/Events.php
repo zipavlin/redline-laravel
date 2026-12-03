@@ -16,11 +16,13 @@ use Zipavlin\Redline\Events\MemberMentioned;
 use Zipavlin\Redline\Events\MembersAdded;
 use Zipavlin\Redline\Events\MembersRemoved;
 use Zipavlin\Redline\Events\RedlineEvent;
+use Zipavlin\Redline\Events\ReportArchived;
 use Zipavlin\Redline\Events\ReportBodyUpdated;
 use Zipavlin\Redline\Events\ReportCreated;
 use Zipavlin\Redline\Events\ReportDeleted;
 use Zipavlin\Redline\Events\ReportDueAtChanged;
 use Zipavlin\Redline\Events\ReportPriorityChanged;
+use Zipavlin\Redline\Events\ReportRestored;
 use Zipavlin\Redline\Events\ReportStatusChanged;
 use Zipavlin\Redline\Events\ScreenshotAttached;
 use Zipavlin\Redline\Events\VideoAttached;
@@ -42,6 +44,8 @@ class Events
         ReportPriorityChanged::TYPE => EventLevel::KEY,
         ReportDueAtChanged::TYPE => EventLevel::KEY,
         ReportDeleted::TYPE => EventLevel::KEY,
+        ReportArchived::TYPE => EventLevel::KEY,
+        ReportRestored::TYPE => EventLevel::KEY,
         MemberMentioned::TYPE => EventLevel::PEOPLE,
         MembersAdded::TYPE => EventLevel::PEOPLE,
         MembersRemoved::TYPE => EventLevel::PEOPLE,
@@ -102,7 +106,7 @@ class Events
                 'report_id' => $event->storedReportId(),
                 'subject_type' => $event->anchor()->getMorphClass(),
                 'subject_id' => $event->anchor()->getKey(),
-                'actor_id' => $event->actor->id,
+                'actor_id' => $event->actor?->id,
                 'context' => $event->context(),
                 'report_snapshot' => $event->snapshot(),
             ]);

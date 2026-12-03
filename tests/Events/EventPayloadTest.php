@@ -13,9 +13,9 @@ use Zipavlin\Redline\Events\MemberMentioned;
 use Zipavlin\Redline\Events\MembersAdded;
 use Zipavlin\Redline\Events\MembersRemoved;
 use Zipavlin\Redline\Events\RedlineEvent;
+use Zipavlin\Redline\Events\ReportArchived;
 use Zipavlin\Redline\Events\ReportBodyUpdated;
 use Zipavlin\Redline\Events\ReportCreated;
-use Zipavlin\Redline\Events\ReportDeleted;
 use Zipavlin\Redline\Events\ReportDueAtChanged;
 use Zipavlin\Redline\Events\ReportPriorityChanged;
 use Zipavlin\Redline\Events\ReportStatusChanged;
@@ -163,11 +163,11 @@ it('carries the due instants and the message on report_due_at_changed', function
     expectEventRecordedPayload($event, Report::class, $id);
 });
 
-it('carries the report, snapshot and message on report_deleted', function () {
+it('carries the report, record and message on report_archived', function () {
     $reporter = makeUser('reporter');
     $id = filePayloadReport($reporter);
 
-    $seen = captureEventPayload(ReportDeleted::class);
+    $seen = captureEventPayload(ReportArchived::class);
 
     $this->deleteJson("/redline/api/report/{$id}", [], [
         'Authorization' => 'Bearer '.makeAuthToken($reporter),
@@ -178,9 +178,9 @@ it('carries the report, snapshot and message on report_deleted', function () {
     expect($event->actor->id)->toBe($reporter['id'])
         ->and($event->report->id)->toBe($id)
         ->and($event->report->body)->toContain('Checkout broken')
-        ->and($event->snapshot()['title'])->toBe('Checkout broken')
-        ->and($event->message())->toBe($reporter['name'].' deleted report Checkout broken')
-        ->and($event->record->report_id)->toBeNull();
+        ->and($event->snapshot())->toBeNull()
+        ->and($event->message())->toBe($reporter['name'].' archived report Checkout broken')
+        ->and($event->record->report_id)->toBe($id);
 
     expectEventRecordedPayload($event, Report::class, $id);
 });

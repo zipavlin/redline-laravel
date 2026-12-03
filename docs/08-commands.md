@@ -1,6 +1,6 @@
 # Commands
 
-Redline ships exactly eight artisan commands. They are registered **unconditionally** - in every
+Redline ships exactly nine artisan commands. They are registered **unconditionally** - in every
 environment and regardless of guard, auth, or storage configuration - so setup and teardown always
 work, even before the package is "active" on a given host:
 
@@ -12,6 +12,7 @@ work, even before the package is "active" on a given host:
 | `php artisan redline:disable` | List / disable features (writes `REDLINE_FEATURES`) |
 | `php artisan redline:user` | Create a user directly, any role |
 | `php artisan redline:location` | Batch-move existing reports from one page location to another |
+| `php artisan redline:purge` | Remove one report, its media and its data for good |
 | `php artisan redline:mcp` | Interactive MCP token wizard / create / list / revoke MCP API tokens |
 | `php artisan redline:remove` | Permanently remove Redline, its data, and (optionally) the package |
 
@@ -471,6 +472,37 @@ php artisan redline:location /dashboard /reports -F         # skip the confirmat
 - There is no backup step. The move is one SQL `UPDATE`, and running the command again with
   the two arguments swapped moves the reports back.
 
+## redline:purge
+
+```
+php artisan redline:purge {report}
+```
+
+The only path that removes a report for good. It resolves archived and live rows alike,
+then:
+
+1. writes the report as it was - title, location, url, status and author name - onto its
+   stored event rows (`report_snapshot`; the purge snapshot is the only non-null value
+   that column holds, and the store copies it onto the `report_deleted` row too),
+2. deletes the screenshot and video files from disk,
+3. force-deletes the row, which nulls `report_id` on its events and cascades its comments,
+   members and media rows,
+4. emits `ReportDeleted` with the snapshot and no actor.
+
+There is no HTTP route, MCP tool or dashboard action for it; `redline:remove` stays the
+uninstall wipe.
+
+| Argument | Meaning |
+|---|---|
+| `report` | the report UUID; a non-UUID exits 1 without a prompt |
+
+| Flag | Meaning |
+|---|---|
+| `-F`, `--force` | skip the confirmation |
+
+The confirmation defaults to **no**, so a non-interactive run without `--force` changes
+nothing. An unknown id exits 1.
+
 ## redline:remove --force
 
 ```bash
@@ -540,6 +572,7 @@ by hand. With `--force`, this prompt is skipped and the package is removed autom
 | `redline:disable` | List every feature + state; disable by name in fixed enum order; writes `REDLINE_FEATURES` (key kept even when all off); unknown name exits 1 writing nothing | `feature*` (positional, comma/space separated) |
 | `redline:user` | Create/edit/promote a user directly in storage; bypasses auth-provider policies (password min 6) | `--promote`, `--edit` (mutually exclusive) |
 | `redline:location` | Batch-move existing reports from one page location to another after a route rename; exact match on the stored `location`, no other column touched; a re-run with swapped arguments reverses it | `from`, `to` (positional, required); `--dry-run` - count only, mutates nothing; `-F`, `--force` - skip the confirmation |
+| `redline:purge` | Remove one report for good: writes its snapshot onto its event rows, deletes the media files, force-deletes the row with its comments, members and media rows, emits `ReportDeleted` with no actor; archived and live rows alike | `report` (positional, required UUID); `-F`, `--force` - skip the confirmation |
 | `redline:mcp` | Interactive MCP-token wizard plus create/list/revoke (`redline_tokens`); refuses pending/guest owners; plaintext shown once; roster carries a 4-char identification hint | bare = wizard, `--name=`, `--user=`, `--list`, `--revoke={id}`, `--revoke-all` (needs `--user=`) |
 | `redline:remove` | Wipe all Redline data (including `redline_tokens`), published assets/config, the composer hook and `REDLINE_*` `.env` entries; scan for manual references; optionally `composer remove zipavlin/redline` | `-F`, `--force` - skip all confirmations (including package removal) |
 

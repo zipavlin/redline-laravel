@@ -10,11 +10,13 @@ use Zipavlin\Redline\Events\MemberMentioned;
 use Zipavlin\Redline\Events\MembersAdded;
 use Zipavlin\Redline\Events\MembersRemoved;
 use Zipavlin\Redline\Events\RedlineEvent;
+use Zipavlin\Redline\Events\ReportArchived;
 use Zipavlin\Redline\Events\ReportBodyUpdated;
 use Zipavlin\Redline\Events\ReportCreated;
 use Zipavlin\Redline\Events\ReportDeleted;
 use Zipavlin\Redline\Events\ReportDueAtChanged;
 use Zipavlin\Redline\Events\ReportPriorityChanged;
+use Zipavlin\Redline\Events\ReportRestored;
 use Zipavlin\Redline\Events\ReportStatusChanged;
 use Zipavlin\Redline\Events\ScreenshotAttached;
 use Zipavlin\Redline\Events\VideoAttached;
@@ -30,6 +32,8 @@ dataset('event levels', [
     'report_priority_changed' => [ReportPriorityChanged::class, EventLevel::KEY],
     'report_due_at_changed' => [ReportDueAtChanged::class, EventLevel::KEY],
     'report_deleted' => [ReportDeleted::class, EventLevel::KEY],
+    'report_archived' => [ReportArchived::class, EventLevel::KEY],
+    'report_restored' => [ReportRestored::class, EventLevel::KEY],
     'member_mentioned' => [MemberMentioned::class, EventLevel::PEOPLE],
     'members_added' => [MembersAdded::class, EventLevel::PEOPLE],
     'members_removed' => [MembersRemoved::class, EventLevel::PEOPLE],
@@ -74,6 +78,8 @@ function makeLevelEvent(string $class): RedlineEvent
         ReportPriorityChanged::class => new ReportPriorityChanged($actor, $report, 'normal', 'high'),
         ReportDueAtChanged::class => new ReportDueAtChanged($actor, $report, null, null),
         ReportDeleted::class => new ReportDeleted($actor, $report, []),
+        ReportArchived::class => new ReportArchived($actor, $report),
+        ReportRestored::class => new ReportRestored($actor, $report),
         CommentCreated::class => new CommentCreated($actor, $comment, $report),
         CommentBodyUpdated::class => new CommentBodyUpdated($actor, $comment, $report),
         CommentDeleted::class => new CommentDeleted($actor, $comment, $report),
@@ -112,6 +118,8 @@ it('lists the stored types up to a level, quietest first', function () {
         ReportPriorityChanged::TYPE,
         ReportDueAtChanged::TYPE,
         ReportDeleted::TYPE,
+        ReportArchived::TYPE,
+        ReportRestored::TYPE,
     ];
 
     $people = [...$key, MemberMentioned::TYPE, MembersAdded::TYPE, MembersRemoved::TYPE];

@@ -27,6 +27,8 @@ class MemberActions extends Action
             throw new ForbiddenAction;
         }
 
+        $this->assertWritable($report);
+
         // The author can never be a member; an author id is dropped like an
         // already-existing pair rather than rejected.
         $userIds = $this->withoutAuthor($report, $this->validatedUserIds($request));
@@ -60,6 +62,8 @@ class MemberActions extends Action
             && ! Abilities::isSelfRemoval($user, $userIds)) {
             throw new ForbiddenAction;
         }
+
+        $this->assertWritable($report);
 
         $existingIds = $report->members()->whereKey($userIds)->pluck('id')->all();
 

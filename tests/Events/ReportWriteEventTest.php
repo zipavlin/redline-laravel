@@ -4,8 +4,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Zipavlin\Redline\Enums\Status;
 use Zipavlin\Redline\Events\RedlineEvent;
+use Zipavlin\Redline\Events\ReportArchived;
 use Zipavlin\Redline\Events\ReportBodyUpdated;
-use Zipavlin\Redline\Events\ReportDeleted;
 use Zipavlin\Redline\Events\ReportDueAtChanged;
 use Zipavlin\Redline\Events\ReportPriorityChanged;
 use Zipavlin\Redline\Events\ReportStatusChanged;
@@ -150,8 +150,8 @@ it('stores the pin payload on a move', function () {
         ->and((float) $pin['y'])->toBe(20.0);
 });
 
-it('dispatches ReportDeleted when a report is deleted', function () {
-    Event::fake([ReportDeleted::class]);
+it('dispatches ReportArchived when a report is archived', function () {
+    Event::fake([ReportArchived::class]);
     $reporter = makeUser('reporter');
     $id = openReportForEvents($reporter);
 
@@ -159,16 +159,17 @@ it('dispatches ReportDeleted when a report is deleted', function () {
         'Authorization' => 'Bearer '.makeAuthToken($reporter),
     ])->assertNoContent();
 
-    Event::assertDispatchedTimes(ReportDeleted::class, 1);
-    Event::assertDispatched(ReportDeleted::class, fn (ReportDeleted $event): bool => $event->actor->id === $reporter['id']
+    Event::assertDispatchedTimes(ReportArchived::class, 1);
+    Event::assertDispatched(ReportArchived::class, fn (ReportArchived $event): bool => $event->actor->id === $reporter['id']
         && $event->report->id === $id
-        && $event->snapshot()['title'] !== ''
-        && $event->record?->report_id === null);
+        && $event->report->deleted_at !== null
+        && $event->record?->report_id === $id);
 
-    expect(Report::query()->find($id))->toBeNull();
+    expect(Report::query()->find($id))->toBeNull()
+        ->and(Report::withTrashed()->find($id))->not->toBeNull();
 });
 
-it('keeps the stored events of a deleted report', function () {
+it('keeps the stored events of an archived report', function () {
     $reporter = makeUser('reporter');
     $id = openReportForEvents($reporter);
 
@@ -176,8 +177,8 @@ it('keeps the stored events of a deleted report', function () {
         'Authorization' => 'Bearer '.makeAuthToken($reporter),
     ])->assertNoContent();
 
-    expect(EventModel::query()->whereNull('report_id')->where('type', 'report_created')->exists())->toBeTrue()
-        ->and(EventModel::query()->whereNull('report_id')->where('type', 'report_deleted')->exists())->toBeTrue();
+    expect(EventModel::query()->where('report_id', $id)->where('type', 'report_created')->exists())->toBeTrue()
+        ->and(EventModel::query()->where('report_id', $id)->where('type', 'report_archived')->exists())->toBeTrue();
 });
 
 it('dispatches nothing for a repeated write that changes nothing', function () {
@@ -205,7 +206,7 @@ it('dispatches nothing for a repeated write that changes nothing', function () {
     Event::assertDispatchedTimes(ReportDueAtChanged::class, 1);
 });
 
-it('keeps the vocabulary to the fourteen final event classes', function () {
+it('keeps the vocabulary to the final event classes', function () {
     $classes = array_map(
         fn (string $file): string => 'Zipavlin\\Redline\\Events\\'.basename($file, '.php'),
         glob(dirname(__DIR__, 2).'/src/Events/*.php'),
@@ -213,8 +214,8 @@ it('keeps the vocabulary to the fourteen final event classes', function () {
 
     $classes = array_values(array_diff($classes, [RedlineEvent::class]));
 
-    expect($classes)->toHaveCount(14)
-        ->and(array_unique(array_map(fn (string $class): string => $class::TYPE, $classes)))->toHaveCount(14);
+    expect($classes)->toHaveCount(16)
+        ->and(array_unique(array_map(fn (string $class): string => $class::TYPE, $classes)))->toHaveCount(16);
 
     foreach ($classes as $class) {
         $reflection = new ReflectionClass($class);

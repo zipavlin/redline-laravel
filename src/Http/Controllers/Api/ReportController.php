@@ -137,6 +137,16 @@ class ReportController extends Controller
     }
 
     /**
+     * POST /redline/api/report/{report}/restore
+     */
+    public function restore(Request $request, Report $report): JsonResponse
+    {
+        $report = $this->actions->restore($report, $this->authUser($request));
+
+        return response()->json($this->serializedReport($report, $this->authUser($request)));
+    }
+
+    /**
      * The model's serialization plus `system` for developer callers only: always
      * keyed for them (null when there is no data), absent for every other caller.
      */

@@ -85,6 +85,19 @@ it('trims the current location and stores the new one as given', function () {
         ->and(Report::query()->where('location', '/old')->count())->toBe(0);
 });
 
+it('renames archived rows too', function () {
+    app(Report::class)->create(makeReportData(['location' => '/old']));
+    $archived = app(Report::class)->create(makeReportData(['location' => '/old']));
+    $archived->delete();
+
+    $this->artisan('redline:location', ['from' => '/old', 'to' => '/new', '--force' => true])
+        ->expectsOutputToContain('2 report(s)')
+        ->assertExitCode(0);
+
+    expect(Report::withTrashed()->where('location', '/new')->count())->toBe(2)
+        ->and(Report::withTrashed()->find($archived->id)->deleted_at)->not->toBeNull();
+});
+
 it('rejects identical locations without writing', function () {
     app(Report::class)->create(makeReportData(['location' => '/old']));
 

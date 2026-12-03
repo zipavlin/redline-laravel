@@ -184,6 +184,9 @@ it('keeps each surface email gate and the system gate on its own predicate', fun
         ->and(Abilities::canViewSystem($developer))->toBeTrue()
         ->and(Abilities::shouldAutoAcknowledge($developer, (new Report)->forceFill(['status' => Status::NEW->value])))->toBeTrue()
         ->and(Abilities::shouldAutoAcknowledge($developer, (new Report)->forceFill(['status' => Status::NOTICED->value])))->toBeFalse()
+        ->and(Abilities::shouldAutoAcknowledge($developer, (new Report)->forceFill(['status' => Status::NEW->value, 'deleted_at' => now()])))->toBeFalse()
+        ->and(Abilities::isWritable((new Report)->forceFill(['status' => Status::NEW->value])))->toBeTrue()
+        ->and(Abilities::isWritable((new Report)->forceFill(['status' => Status::NEW->value, 'deleted_at' => now()])))->toBeFalse()
         ->and(Abilities::shouldAutoAcknowledge($reporter, (new Report)->forceFill(['status' => Status::NEW->value])))->toBeFalse();
 });
 

@@ -35,7 +35,7 @@ abstract class RedlineEvent implements ShouldDispatchAfterCommit
     public readonly EventLevel $level;
 
     public function __construct(
-        public readonly User $actor,
+        public readonly ?User $actor,
         public readonly Report $report,
     ) {
         $this->created_at = Carbon::now();
@@ -52,7 +52,7 @@ abstract class RedlineEvent implements ShouldDispatchAfterCommit
     }
 
     /**
-     * The stored row's `report_id`; null once the report is deleted.
+     * The stored row's `report_id`; overridden to null by events whose report row is gone.
      */
     public function storedReportId(): ?string
     {

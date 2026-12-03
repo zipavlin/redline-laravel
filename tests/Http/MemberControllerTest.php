@@ -425,14 +425,14 @@ it('treats filter[member:not] as negation of the whole membership predicate', fu
     expect($result)->toBe([]);
 });
 
-it('removes a report members when the report is deleted', function () {
+it('keeps a report members when the report is archived', function () {
     ['report' => $report] = memberTarget();
     $member = memberUser('Assigned Dev', 'report-cleanup@example.com');
     $report->members()->attach($member->id);
 
     $this->deleteJson("/redline/api/report/{$report->id}", [], authHeaders('admin'))->assertStatus(204);
 
-    expect(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(0);
+    expect(DB::connection('redline')->table('redline_members')->where('report_id', $report->id)->count())->toBe(1);
 });
 
 it('removes a user members when the user is deleted', function () {

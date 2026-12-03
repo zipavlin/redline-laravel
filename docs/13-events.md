@@ -25,8 +25,8 @@ Every event carries the same six members:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `actor` | `Zipavlin\Redline\Models\User` | The user whose write produced the event. |
-| `report` | `Zipavlin\Redline\Models\Report` | The report the write belongs to, as a model. On `ReportDeleted` it is the report as it was before the delete, attributes intact. |
+| `actor` | `Zipavlin\Redline\Models\User`, `null` | The user whose write produced the event. `null` only on `ReportDeleted`: a CLI purge has no Redline user behind it. |
+| `report` | `Zipavlin\Redline\Models\Report` | The report the write belongs to, as a model. On `ReportDeleted` it is the in-memory report as it was before the purge, attributes intact. |
 | `record` | `Zipavlin\Redline\Models\Event`, `null` | The `redline_events` row stored for this event, attached before any listener runs. `null` only when storage failed; the write and the dispatch still stand. |
 | `created_at` | `Illuminate\Support\Carbon` | The stored row's `created_at`, or the emit time when no row was stored. Never `null`. |
 | `level` | `Zipavlin\Redline\Enums\EventLevel` | How much detail the event carries, 1-4; see [Levels](#levels). |
@@ -41,7 +41,9 @@ On top of those, each class carries its own typed properties:
 | `ReportStatusChanged` | `report_status_changed` | `from`, `to` (`Status`) | The status moves; the Claim's acceptor assignment rides this event, never one of its own. |
 | `ReportPriorityChanged` | `report_priority_changed` | `from`, `to` (priority value) | The priority is set. |
 | `ReportDueAtChanged` | `report_due_at_changed` | `from`, `to` (UTC ISO instant or `null`) | The deadline is set or cleared. |
-| `ReportDeleted` | `report_deleted` | `snapshot` | A report is deleted; the events stored for it remain. |
+| `ReportArchived` | `report_archived` | - | A report is archived: it leaves the working lists but stays readable. |
+| `ReportRestored` | `report_restored` | - | An archived report returns to the working list. |
+| `ReportDeleted` | `report_deleted` | `snapshot` | A report is purged for good by `redline:purge`; its events remain, anchored to nothing. |
 | `CommentCreated` | `comment_created` | `comment` (`Comment`) | A comment is posted over HTTP or through the MCP `comment_create` tool. |
 | `CommentBodyUpdated` | `comment_body_updated` | `comment` | The comment's author rewrites the body. |
 | `CommentDeleted` | `comment_deleted` | `comment` | The comment's author or an admin deletes it. |
@@ -65,7 +67,9 @@ the report row is gone) and `{name}` for a mentioned user's name.
 | `ReportStatusChanged` | `{actor} changed report {title} from {from} to {to}` |
 | `ReportPriorityChanged` | `{actor} changed the priority of report {title} from {from} to {to}` |
 | `ReportDueAtChanged` | `{actor} changed the due date of report {title} to {to}` (`no due date` when cleared) |
-| `ReportDeleted` | `{actor} deleted report {title}` |
+| `ReportArchived` | `{actor} archived report {title}` |
+| `ReportRestored` | `{actor} restored report {title}` |
+| `ReportDeleted` | `{actor} deleted report {title}` - `The purge command` when there is no actor |
 | `CommentCreated` | `{actor} commented on report {title}` |
 | `CommentBodyUpdated` | `{actor} edited a comment on report {title}` |
 | `CommentDeleted` | `{actor} deleted a comment on report {title}` |
@@ -92,7 +96,7 @@ there. The level is derived from the event type, quietest first:
 
 | Level | Name | Events | A feed uses it for |
 |---|---|---|---|
-| 1 | key | `report_status_changed`, `report_priority_changed`, `report_due_at_changed`, `report_deleted` | The state of a report: moves, deadlines, removals. |
+| 1 | key | `report_status_changed`, `report_priority_changed`, `report_due_at_changed`, `report_deleted`, `report_archived`, `report_restored` | The state of a report: moves, deadlines, removals, returns. |
 | 2 | people | `member_mentioned`, `members_added`, `members_removed` | Who was told or brought in. |
 | 3 | content | `report_body_updated`, `comment_body_updated`, `comment_deleted`, `screenshot_attached`, `video_attached` | What was said, edited, removed or attached. |
 | 4 | everything | `report_created`, `comment_created` | Every entry a report produces. |
@@ -151,8 +155,8 @@ Nothing is emitted while the `events` feature is off.
 Stored events are ordinary Eloquent models (`Zipavlin\Redline\Models\Event`), so a
 host that reads `redline_events` directly can walk them:
 
-- `Event::report()` - the report the event belongs to, `null` once that report is
-  deleted. The same row is on the event as `$event->record`.
+- `Event::report()` - the report the event belongs to; archived reports resolve, and it
+  is `null` only after a purge. The same row is on the event as `$event->record`.
 - `Event::actor()` - the user whose write produced it.
 - `Report::events()` - the events stored for a report.
 
@@ -160,27 +164,29 @@ host that reads `redline_events` directly can walk them:
 on the report changes, `user_ids` on the member changes, `user_id` on a mention, and
 the snapshot on `report_deleted`.
 
-### Deletion and the report snapshot
+### The purge and the report snapshot
 
-`report_id` is a real foreign key to `redline_reports.id` with null on delete, so a
-deleted report keeps its rows but loses the anchor. Because of that, every stored
-event of that report - the `report_deleted` one included - carries
-`report_snapshot`: the report as it was, as flat values.
+`report_id` is a real foreign key to `redline_reports.id` with null on delete. Archiving
+and restoring leave it in place, so an archived report's events stay anchored to it. Only
+`redline:purge` removes the row: before the force delete it writes the report as it was
+onto every stored event of that report - the purge snapshot is the only non-null value
+`report_snapshot` ever holds, and the event store copies it onto the new `report_deleted`
+row too - and the delete then nulls `report_id`.
 
 | Key | Value |
 |---|---|
 | `title` | The body's first line, the same short title the API returns. |
 | `location` | The page the report was filed on. |
 | `url` | The URL the report was filed on. |
-| `status` | The status at deletion. |
+| `status` | The status at purge. |
 | `author` | The author's name. |
 
-`ReportDeleted` is emitted after the delete. Its `report` is the in-memory model of
-a row that no longer exists, attributes intact, and `snapshot` is the same flat
-array its stored row holds in both `context` and `report_snapshot`. A queued
-listener cannot receive this event at all (Laravel restores `report` with
-`firstOrFail()`), so handle it synchronously and read `snapshot` for the report's
-identity; `message()` already falls back to the snapshot title.
+`ReportDeleted` is emitted after the row is gone, by `ReportActions::purge()` only, with a
+null actor. Its `report` is the in-memory model of the removed row, attributes intact,
+and `snapshot` is the same flat array its stored row holds in both `context` and
+`report_snapshot`; `message()` falls back to `The purge command deleted report {title}`. A
+queued listener cannot receive this event at all (Laravel restores `report` with
+`firstOrFail()`), so handle it synchronously and read `snapshot` for the report's identity.
 
 ## Listening
 
@@ -229,8 +235,9 @@ restored the same way, by id from the stored row. Every event stores a row,
 when that store failed. `report_deleted` is still the one event a queued listener
 cannot handle: Laravel re-fetches `report` with `firstOrFail()`, so the job dies
 with a `ModelNotFoundException` before its body runs. Listen for it synchronously
-and read `snapshot()` for the deleted report's identity; `record` is still
-attached at that point.
+and read `snapshot()` for the purged report's identity; `record` is still
+attached at that point. `report_archived` and `report_restored` serialize the
+report normally.
 
 ## Related
 

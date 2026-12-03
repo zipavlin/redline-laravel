@@ -21,12 +21,12 @@ flips it on after install.
 
 | Tool | What it does |
 |---|---|
-| `report_list` | compact triage list over the same query grammar the HTTP collection runs (body excluded) |
-| `report_get` | one full read in the HTTP report shape; the HTTP auto-acknowledge of new reports (`Abilities::shouldAutoAcknowledge`) is suppressed unless `mark_noticed` opts in |
+| `report_list` | compact triage list over the same query grammar the HTTP collection runs (body excluded); archived reports are excluded unless the `archived` input asks for them |
+| `report_get` | one full read in the HTTP report shape, resolving archived reports too; the HTTP auto-acknowledge of new reports (`Abilities::shouldAutoAcknowledge`) is suppressed unless `mark_noticed` opts in, and an archived report answers that write with the same `403` as HTTP |
 | `report_create` | file a report through the shared store rules (a pin needs both coordinates; `location` is derived from `url`, never agent-supplied) |
-| `report_update_status` | move a report along its status lifecycle; a rejection answers with the caller role's allowed targets |
+| `report_update_status` | move a report along its status lifecycle; a rejection answers with the caller role's allowed targets; an archived report answers `403` |
 | `comment_list` | a report's comments, oldest first, in the contract's pagination envelope |
-| `comment_create` | append a comment through the shared Actions layer |
+| `comment_create` | append a comment through the shared Actions layer; an archived report answers `403` |
 | `screenshot_get` | the report's screenshot inline when under ~2 MB, otherwise metadata plus the authenticated binary URL |
 | `user_list` | the compact roster agents need to resolve people (roles and initials) |
 

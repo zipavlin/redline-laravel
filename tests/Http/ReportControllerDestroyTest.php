@@ -37,13 +37,17 @@ it('returns 204 when an admin deletes any report', function () {
         ->assertNoContent();
 });
 
-it('makes the report unfindable after deletion', function () {
+it('archives the report instead of removing the row', function () {
     ['report' => $report] = createReportForDestroy();
 
     $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('admin'))
         ->assertStatus(204);
 
-    expect(app(Report::class)->find($report['id']))->toBeNull();
+    $archived = app(Report::class)->withTrashed()->find($report['id']);
+
+    expect(app(Report::class)->find($report['id']))->toBeNull()
+        ->and($archived)->not->toBeNull()
+        ->and($archived->deleted_at)->not->toBeNull();
 });
 
 it('allows a reporter to delete their own report', function () {
@@ -56,7 +60,7 @@ it('allows a reporter to delete their own report', function () {
         ->assertStatus(204);
 });
 
-it('only deletes the targeted report and leaves others intact', function () {
+it('only affects the targeted report and leaves others intact', function () {
     ['report' => $keep] = createReportForDestroy();
     ['report' => $remove] = createReportForDestroy();
 
@@ -87,9 +91,9 @@ it('returns 404 when the report ID does not exist', function () {
         ->assertStatus(404);
 });
 
-it('returns 404 on a second delete of the same report', function () {
+it('returns 204 on a second delete of the same report', function () {
     ['report' => $report] = createReportForDestroy();
 
     $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('admin'))->assertStatus(204);
-    $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('admin'))->assertStatus(404);
+    $this->deleteJson("/redline/api/report/{$report['id']}", [], authHeaders('admin'))->assertStatus(204);
 });

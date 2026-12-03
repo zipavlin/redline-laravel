@@ -33,6 +33,7 @@ it('list rows are compact and never carry the body', function () {
         'created_at',
         'priority',
         'due_at',
+        'deleted_at',
         'title',
         'url',
         'location',
