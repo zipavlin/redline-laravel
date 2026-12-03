@@ -1,4 +1,5 @@
 # v0.4.0 ()
+**contract version: 4**
 
 ## Added
 
@@ -21,7 +22,7 @@
 - **Archived reports are read-only** - until it is restored, an archived report answers 403 to a comment, status, priority, due-date, pin, member or attachment write.
 - **Guest mode is gone** - **breaking**: anonymous reporting no longer exists, so remove the `REDLINE_AUTH_GUEST*` variables from the host.
 - **Guests are normal accounts** - a guest signs in like anyone else and can only create reports, see, edit and comment on its own, and it cannot change status, assign members, set priority or due dates. Create guest accounts with the new `REDLINE_AUTH_PIN_GUEST` PIN.
-- **The unused `files` feature is gone** - **breaking**: remove `files` from `REDLINE_FEATURES` (and from a cached config) before upgrading; Redline refuses to boot while it is listed. The API now advertises contract version 5.
+- **The unused `files` feature is gone** - **breaking**: remove `files` from `REDLINE_FEATURES` (and from a cached config) before upgrading; Redline refuses to boot while it is listed. The API now advertises contract version 4.
 - **Reports carry a `system` map instead of `browser`** - **breaking**: system data now holds named sections (`browser`, `os`, a server-side `server` section, plus your own). Run `php artisan redline:update`; anything that reads or sends `browser` must switch to `system`.
 - **Basic Auth setup for agents** - `redline:mcp` asks whether your site uses HTTP Basic Auth and prints the Apache or nginx exemption with a `curl` check.
 - **Quieter composer auto-update** - `redline:update` now runs once per composer command, and only when the installed version changed.
@@ -35,6 +36,7 @@
 - **A mention of a pending or guest account notifies no one** - `member_mentioned` is only published for approved, non-guest users; existing bodies and stored events are left alone.
 
 # v0.3.1 (2026-11-02)
+**contract version: 3**
 
 ## Fixed
 
@@ -48,6 +50,7 @@
 - **MCP docs chapter** - `docs/12-mcp.md` covers the MCP server, including Apache and nginx Basic Auth exemptions.
 
 # v0.3.0 (2026-10-20)
+**contract version: 2**
 
 ## Added
 
@@ -69,6 +72,7 @@
 - **Forbidden report submissions return 403** - instead of a server error.
 
 # v0.2.0 (2026-10-14)
+**contract version: 2**
 
 ## Added
 
@@ -96,5 +100,6 @@
 - **Mentions survive saving** - @mentions are no longer stripped from report text.
 
 # v0.1.0 (2026-08-11)
+**contract version: 1**
 
 Initial release.

@@ -38,13 +38,13 @@ it('rejects mentions, which is not a feature case', function () {
     );
 });
 
-it('rejects the removed files feature with the version 5 remediation', function () {
+it('rejects the removed files feature with the version 4 remediation', function () {
     config(['redline.features' => ['files']]);
 
     expect(fn () => Feature::enabled())->toThrow(
         InvalidArgumentException::class,
         'Unknown Redline feature(s): files. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events. '
-        .'Recovery: the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
+        .'Recovery: the files feature was removed in version 4 - remove it from REDLINE_FEATURES (or set the list with '
         .'php artisan redline:enable once the application boots)',
     );
 });

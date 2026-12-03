@@ -183,7 +183,7 @@ Accepted values - exactly these seven:
 - `diagnostics` (console errors and failed requests captured from the page and attached to reports - see [Runtime diagnostics](#runtime-diagnostics))
 - `events` (Redline publishes report-scoped writes as Laravel events for host listeners - see [Events](13-events.md))
 
-An unknown value is a config error (`Unknown Redline feature(s): …`) thrown at boot and wherever the list is read - it is never silently dropped. `files` was removed in version 5: a host that still lists it fails at boot with a message naming the value, so remove it from `REDLINE_FEATURES` (or set the list with `php artisan redline:enable` once the application boots), then delete the cached config at `bootstrap/cache/config.php` - `config:clear` cannot run while the application fails to boot.
+An unknown value is a config error (`Unknown Redline feature(s): …`) thrown at boot and wherever the list is read - it is never silently dropped. `files` was removed in version 4: a host that still lists it fails at boot with a message naming the value, so remove it from `REDLINE_FEATURES` (or set the list with `php artisan redline:enable` once the application boots), then delete the cached config at `bootstrap/cache/config.php` - `config:clear` cannot run while the application fails to boot.
 
 Example:
 

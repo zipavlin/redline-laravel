@@ -98,7 +98,7 @@ it('rejects the removed files feature and writes nothing', function () {
     $before = file_get_contents($this->envPath);
 
     $this->artisan('redline:enable', ['feature' => ['files']])
-        ->expectsOutputToContain('the files feature was removed in version 5')
+        ->expectsOutputToContain('the files feature was removed in version 4')
         ->assertExitCode(1);
 
     expect(file_get_contents($this->envPath))->toBe($before);

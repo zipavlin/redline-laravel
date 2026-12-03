@@ -50,7 +50,7 @@ enum Feature: string
         }
 
         $recovery = in_array('files', $unknown, true)
-            ? 'the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
+            ? 'the files feature was removed in version 4 - remove it from REDLINE_FEATURES (or set the list with '
                 .'php artisan redline:enable once the application boots)'
             : 'fix REDLINE_FEATURES in the environment';
 

@@ -71,7 +71,7 @@ it('fails fast at register when the removed files feature is configured', functi
     expect(fn () => $provider->register())->toThrow(
         InvalidArgumentException::class,
         'Unknown Redline feature(s): files. Valid features: screenshots, videos, comments, mcp, walkthrough, diagnostics, events. '
-        .'Recovery: the files feature was removed in version 5 - remove it from REDLINE_FEATURES (or set the list with '
+        .'Recovery: the files feature was removed in version 4 - remove it from REDLINE_FEATURES (or set the list with '
         .'php artisan redline:enable once the application boots)',
     );
 });

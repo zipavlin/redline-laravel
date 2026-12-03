@@ -18,24 +18,24 @@ beforeEach(function () {
 
 // Helper function names are global across the Pest process - keep them unique.
 
-function v5User(string $role = 'reporter', array $overrides = []): User
+function v4User(string $role = 'reporter', array $overrides = []): User
 {
     static $counter = 0;
     $counter++;
 
     return app(User::class)->create(array_merge([
         'name' => "V5 User {$counter}",
-        'email' => "v5-user{$counter}@example.com",
+        'email' => "v4-user{$counter}@example.com",
         'role' => $role,
     ], $overrides));
 }
 
-function v5PendingUser(): User
+function v4PendingUser(): User
 {
-    return v5User('reporter', ['status' => 'pending']);
+    return v4User('reporter', ['status' => 'pending']);
 }
 
-function v5Guest(): User
+function v4Guest(): User
 {
     return app(User::class)->firstOrCreate(
         ['email' => 'guest@redline.local'],
@@ -43,24 +43,24 @@ function v5Guest(): User
     );
 }
 
-function v5Report(array|User|null $author = null, array $overrides = []): Report
+function v4Report(array|User|null $author = null, array $overrides = []): Report
 {
     return app(Report::class)->create(array_merge([
         'author_id' => $author instanceof User ? $author->id : ($author['id'] ?? null),
-        'url' => 'https://staging.example.com/v5',
-        'location' => '/v5',
+        'url' => 'https://staging.example.com/v4',
+        'location' => '/v4',
         'body' => 'Characterization baseline.',
         'status' => 'new',
     ], $overrides));
 }
 
-function v5Headers(array|User $user): array
+function v4Headers(array|User $user): array
 {
     return ['Authorization' => 'Bearer '.makeAuthToken($user instanceof User ? $user->toArray() : $user)];
 }
 
 it('renders the policy refusal as the plain Forbidden. envelope', function () {
-    $report = v5Report(makeUser('reporter'));
+    $report = v4Report(makeUser('reporter'));
 
     $response = $this->patchJson("/redline/api/report/{$report->id}", ['body' => 'hijack'], authHeaders('developer'));
 
@@ -86,7 +86,7 @@ it('renders the admin refusal and keeps the user LIST open to any authenticated 
 it('renders a disabled feature as the plain Feature disabled. envelope', function () {
     config(['redline.features' => ['screenshots']]);
 
-    $report = v5Report(makeUser('reporter'));
+    $report = v4Report(makeUser('reporter'));
 
     $response = $this->postJson("/redline/api/report/{$report->id}/comment", ['body' => 'text'], authHeaders('developer'));
 
@@ -96,7 +96,7 @@ it('renders a disabled feature as the plain Feature disabled. envelope', functio
 });
 
 it('renders an illegal status move as the plain terse Invalid status transition. envelope', function () {
-    $report = v5Report(makeUser('reporter'));
+    $report = v4Report(makeUser('reporter'));
 
     $response = $this->patchJson(
         "/redline/api/report/{$report->id}/status",
@@ -116,8 +116,8 @@ it('rejects a non-developer email include with the named 422 and allows a develo
 
     expect($denied->json('errors')['include.email'])->toBe(['Include target [email] is not available to you.']);
 
-    $developer = v5User('developer');
-    $rows = $this->getJson('/redline/api/user?include[]=name&include[]=email', v5Headers($developer))
+    $developer = v4User('developer');
+    $rows = $this->getJson('/redline/api/user?include[]=name&include[]=email', v4Headers($developer))
         ->assertStatus(200)
         ->json('data');
 
@@ -127,7 +127,7 @@ it('rejects a non-developer email include with the named 422 and allows a develo
 });
 
 it('silently omits the system include for a non-developer while a developer sees it sanitised', function () {
-    $report = v5Report(makeUser('reporter'), [
+    $report = v4Report(makeUser('reporter'), [
         'system' => ['browser' => ['name' => 'Chrome', 'user_agent' => 'UA-MUST-NOT-LEAK']],
     ]);
 
@@ -175,9 +175,9 @@ it('refuses a tokenless report even with the retired guest keys set', function (
 });
 
 it('refuses a pending account at admission with the auth-denied envelope', function () {
-    $pending = v5PendingUser();
+    $pending = v4PendingUser();
 
-    $response = $this->getJson('/redline/api/report', v5Headers($pending));
+    $response = $this->getJson('/redline/api/report', v4Headers($pending));
 
     $response->assertStatus(403)->assertExactJson([
         'message' => 'Unauthenticated.',
@@ -186,7 +186,7 @@ it('refuses a pending account at admission with the auth-denied envelope', funct
 });
 
 it('answers an illegal MCP status move with the role allowed-targets list', function () {
-    $report = v5Report(makeUser('reporter'));
+    $report = v4Report(makeUser('reporter'));
 
     $response = mcpToolRun(
         ReportUpdateStatusTool::class,
@@ -215,7 +215,7 @@ it('answers an unknown or unparseable MCP address with an actionable not-found e
 it('carries the HTTP Feature disabled. vocabulary into an MCP tool error', function () {
     config(['redline.features' => ['screenshots']]);
 
-    $report = v5Report(makeUser('reporter'));
+    $report = v4Report(makeUser('reporter'));
 
     $response = mcpToolRun(
         CommentCreateTool::class,
@@ -228,7 +228,7 @@ it('carries the HTTP Feature disabled. vocabulary into an MCP tool error', funct
 });
 
 it('carries the HTTP Forbidden. vocabulary into an MCP policy refusal', function () {
-    $report = v5Report(makeMcpCallerUser('reporter'), ['status' => 'noticed']);
+    $report = v4Report(makeMcpCallerUser('reporter'), ['status' => 'noticed']);
 
     $response = mcpToolRun(
         ReportUpdateStatusTool::class,
@@ -244,7 +244,7 @@ it('carries the HTTP Forbidden. vocabulary into an MCP policy refusal', function
 it('keeps the members list HTTP-only on a status change', function () {
     $author = makeUser('reporter');
 
-    $httpReport = v5Report($author, ['status' => 'noticed']);
+    $httpReport = v4Report($author, ['status' => 'noticed']);
     $httpBody = $this->patchJson(
         "/redline/api/report/{$httpReport->id}/status",
         ['status' => 'progress'],
@@ -254,7 +254,7 @@ it('keeps the members list HTTP-only on a status change', function () {
     expect($httpBody)->toHaveKey('members')
         ->and($httpBody['members'])->toBeArray();
 
-    $mcpReport = v5Report($author, ['status' => 'noticed']);
+    $mcpReport = v4Report($author, ['status' => 'noticed']);
     $mcpBody = mcpToolPayload(mcpToolRun(
         ReportUpdateStatusTool::class,
         ['report' => $mcpReport->id, 'status' => 'progress'],
@@ -268,7 +268,7 @@ it('keeps the members list HTTP-only on a status change', function () {
 it('auto-acknowledges a new report on HTTP show for a developer only', function () {
     $author = makeUser('reporter');
 
-    $developerReport = v5Report($author);
+    $developerReport = v4Report($author);
     $acknowledged = $this->getJson("/redline/api/report/{$developerReport->id}", authHeaders('developer'))
         ->assertStatus(200)
         ->json();
@@ -276,7 +276,7 @@ it('auto-acknowledges a new report on HTTP show for a developer only', function 
     expect($acknowledged['status'])->toBe('noticed')
         ->and($developerReport->fresh()->status)->toBe('noticed');
 
-    $reporterReport = v5Report($author);
+    $reporterReport = v4Report($author);
     $plainRead = $this->getJson("/redline/api/report/{$reporterReport->id}", authHeaders('reporter'))
         ->assertStatus(200)
         ->json();
@@ -287,7 +287,7 @@ it('auto-acknowledges a new report on HTTP show for a developer only', function 
 
 it('keeps the MCP read pure, acknowledges explicitly and treats a repeat as a silent no-op', function () {
     $developer = makeMcpCallerUser('developer');
-    $report = v5Report($developer);
+    $report = v4Report($developer);
 
     mcpToolRun(ReportGetTool::class, ['report' => $report->id], $developer);
 
@@ -306,7 +306,7 @@ it('keeps the MCP read pure, acknowledges explicitly and treats a repeat as a si
 
 it('refuses the explicit MCP acknowledge for a non-developer', function () {
     $reporter = makeMcpCallerUser('reporter');
-    $report = v5Report($reporter);
+    $report = v4Report($reporter);
 
     $response = mcpToolRun(ReportGetTool::class, ['report' => $report->id, 'mark_noticed' => true], $reporter);
 
@@ -316,16 +316,16 @@ it('refuses the explicit MCP acknowledge for a non-developer', function () {
 });
 
 it('lets an eligible non-author reporter remove exactly themselves', function () {
-    $author = v5User('reporter');
-    $report = v5Report($author);
-    $self = v5User('reporter');
-    $other = v5User('developer');
+    $author = v4User('reporter');
+    $report = v4Report($author);
+    $self = v4User('reporter');
+    $other = v4User('developer');
     $report->members()->attach([$self->id, $other->id]);
 
     $body = $this->deleteJson(
         "/redline/api/report/{$report->id}/member",
         ['user_ids' => [$self->id]],
-        v5Headers($self),
+        v4Headers($self),
     )->assertStatus(200)->json();
 
     expect(array_column($body['members'], 'id'))->toBe([$other->id])
@@ -338,28 +338,28 @@ it('lets an eligible non-author reporter remove exactly themselves', function ()
 });
 
 it('refuses self-removal by a guest and a self-plus-other list by a reporter', function () {
-    $author = v5User('reporter');
-    $report = v5Report($author);
+    $author = v4User('reporter');
+    $report = v4Report($author);
 
-    $guest = v5Guest();
+    $guest = v4Guest();
     $report->members()->attach($guest->id);
 
     $guestDenied = $this->deleteJson(
         "/redline/api/report/{$report->id}/member",
         ['user_ids' => [$guest->id]],
-        v5Headers($guest),
+        v4Headers($guest),
     );
 
     $guestDenied->assertStatus(403)->assertJson(['message' => 'Forbidden.'])->assertJsonMissingPath('error');
 
-    $reporter = v5User('reporter');
-    $other = v5User('developer');
+    $reporter = v4User('reporter');
+    $other = v4User('developer');
     $report->members()->attach([$reporter->id, $other->id]);
 
     $mixedDenied = $this->deleteJson(
         "/redline/api/report/{$report->id}/member",
         ['user_ids' => [$reporter->id, $other->id]],
-        v5Headers($reporter),
+        v4Headers($reporter),
     );
 
     $mixedDenied->assertStatus(403)->assertJson(['message' => 'Forbidden.']);
@@ -368,11 +368,11 @@ it('refuses self-removal by a guest and a self-plus-other list by a reporter', f
 });
 
 it('adds members additively, idempotently, name-sorted and with the author excluded', function () {
-    $author = v5User('reporter');
-    $report = v5Report($author);
-    $amy = v5User('developer', ['name' => 'Amy Alpha']);
-    $zoe = v5User('developer', ['name' => 'Zoe Zulu']);
-    $headers = v5Headers(v5User('developer'));
+    $author = v4User('reporter');
+    $report = v4Report($author);
+    $amy = v4User('developer', ['name' => 'Amy Alpha']);
+    $zoe = v4User('developer', ['name' => 'Zoe Zulu']);
+    $headers = v4Headers(v4User('developer'));
     $url = "/redline/api/report/{$report->id}/member";
 
     $first = $this->postJson($url, ['user_ids' => [$author->id, $zoe->id, $amy->id]], $headers)
@@ -394,9 +394,9 @@ it('adds members additively, idempotently, name-sorted and with the author exclu
 });
 
 it('removes members idempotently and never validates an unknown id on remove', function () {
-    $report = v5Report(v5User('reporter'));
-    $member = v5User('developer');
-    $headers = v5Headers(v5User('developer'));
+    $report = v4Report(v4User('reporter'));
+    $member = v4User('developer');
+    $headers = v4Headers(v4User('developer'));
     $url = "/redline/api/report/{$report->id}/member";
 
     $this->postJson($url, ['user_ids' => [$member->id]], $headers)->assertStatus(200);
@@ -416,9 +416,9 @@ it('removes members idempotently and never validates an unknown id on remove', f
 });
 
 it('refuses to demote the last remaining admin', function () {
-    $admin = v5User('admin');
+    $admin = v4User('admin');
 
-    $response = $this->patchJson("/redline/api/user/{$admin->id}", ['role' => 'developer'], v5Headers($admin));
+    $response = $this->patchJson("/redline/api/user/{$admin->id}", ['role' => 'developer'], v4Headers($admin));
 
     $response->assertStatus(422)->assertJson([
         'message' => 'Cannot demote or deactivate the last remaining admin.',
@@ -428,9 +428,9 @@ it('refuses to demote the last remaining admin', function () {
 });
 
 it('refuses to delete the last remaining admin', function () {
-    $admin = v5User('admin');
+    $admin = v4User('admin');
 
-    $response = $this->deleteJson("/redline/api/user/{$admin->id}", [], v5Headers($admin));
+    $response = $this->deleteJson("/redline/api/user/{$admin->id}", [], v4Headers($admin));
 
     $response->assertStatus(422)->assertJson([
         'message' => 'Cannot delete the last remaining admin.',
@@ -440,8 +440,8 @@ it('refuses to delete the last remaining admin', function () {
 });
 
 it('keeps the report author email out of the default projection but available on request', function () {
-    $author = v5User('reporter');
-    $report = v5Report($author);
+    $author = v4User('reporter');
+    $report = v4Report($author);
 
     $bare = $this->getJson("/redline/api/report/{$report->id}?include[author]", authHeaders('reporter'))
         ->assertStatus(200)
@@ -464,7 +464,7 @@ it('keeps the report author email out of the default projection but available on
 it('adds the report author email for developer MCP tokens only', function () {
     $developer = makeMcpCallerUser('developer');
     $reporter = makeMcpCallerUser('reporter');
-    $report = v5Report($developer);
+    $report = v4Report($developer);
 
     $broad = mcpToolPayload(mcpToolRun(ReportGetTool::class, ['report' => $report->id], $developer));
     $seen = mcpToolPayload(mcpToolRun(ReportGetTool::class, ['report' => $report->id], $reporter));

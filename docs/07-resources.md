@@ -515,7 +515,7 @@ Response (`200`):
 
 ```json
 {
-  "version": 5,
+  "version": 4,
   "features": ["screenshots", "videos", "comments", "mcp", "walkthrough", "diagnostics"],
   "capabilities": {
     "auth": {
