@@ -7,6 +7,7 @@ use Zipavlin\Redline\Events\ReportCreated;
 use Zipavlin\Redline\Models\Comment;
 use Zipavlin\Redline\Models\Event as StoredEvent;
 use Zipavlin\Redline\Models\Report;
+use Zipavlin\Redline\Models\User;
 
 beforeEach(function () {
     ensureRedlineDirectories();
@@ -241,6 +242,26 @@ it('drops the actor and an id that matches no user', function () {
         .mentionSpanFor($developer).'</p>');
 
     expect(storedMentionIds($id))->toBe([$developer['id']]);
+});
+
+it('drops a mention of a pending or guest target', function () {
+    $reporter = makeUser('reporter');
+    $pending = app(User::class)->create([
+        'name' => 'Pending Mention',
+        'email' => 'pending-mention@example.com',
+        'role' => 'reporter',
+        'status' => 'pending',
+    ]);
+    $guest = app(User::class)->create([
+        'name' => 'Guest Mention',
+        'email' => 'guest-mention@example.com',
+        'role' => 'guest',
+    ]);
+
+    $id = fileMentionReport($reporter, '<p>'.mentionSpanFor($pending->toArray()).' '
+        .mentionSpanFor($guest->toArray()).'</p>');
+
+    expect(storedMentionIds($id))->toBe([]);
 });
 
 it('emits nothing when the only mention is the actor', function () {

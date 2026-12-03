@@ -2,6 +2,8 @@
 
 namespace Zipavlin\Redline\Http\Query;
 
+use Illuminate\Database\Eloquent\Builder;
+
 /**
  * A resource's whitelist for the query grammar - the targets and operators ResourceQuery accepts.
  *
@@ -38,6 +40,10 @@ final class QuerySchema
      *                                             the most urgent). SQLite and MySQL disagree on where a plain
      *                                             ORDER BY places NULLs, so ResourceQuery emits an explicit leading
      *                                             `(<col> IS NULL) ASC` co-term instead of relying on driver defaults.
+     * @param  (\Closure(Builder, ResourceQuery): void)|null  $baseQuery  constraint applied to every builder this schema
+     *                                                                    produces (list, aggregate, count buckets) ahead of the
+     *                                                                    caller's filters - for rows nobody should see. Not a model
+     *                                                                    global scope, so findOrFail() paths still reach those rows.
      */
     public function __construct(
         public readonly array $filters,
@@ -48,6 +54,7 @@ final class QuerySchema
         public readonly array $sortExpressions = [],
         public readonly array $additionalBaseFields = [],
         public readonly array $sortNullsLast = [],
+        public readonly ?\Closure $baseQuery = null,
     ) {}
 
     /**

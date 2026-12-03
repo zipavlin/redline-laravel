@@ -65,9 +65,9 @@ abstract class Action
     }
 
     /**
-     * The users a body newly mentions: the actor and ids with no user behind
-     * them are dropped, and anyone the subject's stored events already name
-     * is not named twice.
+     * The users a body newly mentions: the actor, ids with no user behind them,
+     * and anyone who could not be a member are dropped, and anyone the subject's
+     * stored events already name is not named twice.
      *
      * @return list<User>
      */
@@ -83,7 +83,7 @@ abstract class Action
             return [];
         }
 
-        $known = app(User::class)->whereIn('id', $ids)->get()
+        $known = app(User::class)->whereIn('id', $ids)->whereEligibleMember()->get()
             ->keyBy(fn (User $user): string => (string) $user->id);
 
         $stored = Event::query()

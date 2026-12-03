@@ -139,7 +139,10 @@ config and no custom-provider seam.
 
 Generic `filter[]/include[]/sort[]/paginate[]/aggregate[]/group_by[]` REST grammar.
 Entry point: `ResourceQuery::from($model, $request)`. Each model defines `querySchema()`
-in `src/Models/`; see the docblock on `QuerySchema` for the full reference.
+in `src/Models/`; see the docblock on `QuerySchema` for the full reference. A schema can
+also pass an optional `baseQuery` closure, which `ResourceQuery::builder()` applies ahead
+of the caller's filters; `User` uses it to hide pending accounts unless the caller can
+manage users.
 
 - `FilterField` - declarative column/relation filters; relation filters delegate to the
   related resource's own schema (security boundary: allowlisted via `relatedFilters`).

@@ -27,6 +27,8 @@
 
 - **Dev server URL with its own port** - a `REDLINE_VITE_URL` that already ends in a port is used as given.
 - **Mention labels cannot disguise attributes** - a mention label or class that spells out an attribute such as `data-id=...` is dropped when a report or comment is saved, and mention identity and events are unchanged.
+- **Pending accounts stay out of the user list** - an account awaiting approval is no longer returned by `GET /user` or found by the user search, so it cannot be picked as a report member; admins still see pending accounts in the approvals view.
+- **A mention of a pending or guest account notifies no one** - `member_mentioned` is only published for approved, non-guest users; existing bodies and stored events are left alone.
 
 # v0.3.1 (2026-11-02)
 

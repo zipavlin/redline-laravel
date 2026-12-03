@@ -142,7 +142,8 @@ and the comment for a comment body: the event is emitted only when `redline_even
 holds no `member_mentioned` row for that same subject and user. Re-saving a body,
 removing a mention and adding it back, or any later edit that keeps it therefore
 emits and stores nothing; an edit that introduces a name emits exactly one event
-for it. The actor is never named, and an id that matches no user is dropped.
+for it. The actor is never named, and an id that matches no user, a pending
+account or a guest is dropped.
 Nothing is emitted while the `events` feature is off.
 
 ## Relations

@@ -149,6 +149,10 @@ final class ResourceQuery
 
         $builder = app($this->modelClass)->newQuery();
 
+        if ($this->schema->baseQuery !== null) {
+            ($this->schema->baseQuery)($builder, $this);
+        }
+
         foreach ($this->parsed->filters as $filter) {
             if (isset($filter['delegate'])) {
                 $delegate = $filter['delegate'];

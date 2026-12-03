@@ -76,7 +76,7 @@ it('rejects unknown user ids with 422', function () {
         "/redline/api/report/{$report->id}/member",
         ['user_ids' => [Str::uuid()->toString()]],
         authHeaders('developer'),
-    )->assertStatus(422);
+    )->assertStatus(422)->assertJson(['message' => 'One or more user ids are unknown.']);
 });
 
 it('rejects a missing or empty user_ids payload with 422', function () {
@@ -459,7 +459,7 @@ it('refuses to add a pending user with 422', function () {
         "/redline/api/report/{$report->id}/member",
         ['user_ids' => [$pending->id]],
         authHeaders('developer'),
-    )->assertStatus(422);
+    )->assertStatus(422)->assertJson(['message' => 'One or more user ids are unknown.']);
 
     expect(DB::connection('redline')->table('redline_members')->where('user_id', $pending->id)->count())->toBe(0);
 });

@@ -62,6 +62,42 @@ it('searches users by name and email via filter[search]', function () {
         ->and($body[0]['name'])->toBe('Zebra Zoe');
 });
 
+it('keeps pending users out of the list and search for a non-manager', function () {
+    makePendingUser('Zebra Pending');
+
+    $listed = $this->getJson('/redline/api/user?include[]=name', authHeaders('reporter'))
+        ->assertStatus(200)
+        ->json('data');
+
+    expect(collect($listed)->pluck('status')->unique()->all())->toBe(['approved'])
+        ->and(collect($listed)->pluck('name'))->not->toContain('Zebra Pending');
+
+    $searched = $this->getJson('/redline/api/user?filter[search:like]=zebra&include[]=name', authHeaders('reporter'))
+        ->assertStatus(200)
+        ->json('data');
+
+    expect($searched)->toBe([]);
+});
+
+it('keeps pending users in the manager list and lets them be approved', function () {
+    $pending = makePendingUser('Waiting Person');
+
+    $rows = $this->getJson('/redline/api/user?filter[status]=pending&include[]=name', $this->adminHeaders)
+        ->assertStatus(200)
+        ->json('data');
+
+    expect(collect($rows)->pluck('id')->all())->toBe([$pending->id]);
+
+    $this->postJson("/redline/api/user/{$pending->id}/approve", [], $this->adminHeaders)->assertStatus(200);
+
+    // Approval moves the account into the ordinary list and search.
+    $searched = $this->getJson('/redline/api/user?filter[search:like]=waiting&include[]=name', authHeaders('reporter'))
+        ->assertStatus(200)
+        ->json('data');
+
+    expect(collect($searched)->pluck('id')->all())->toBe([$pending->id]);
+});
+
 it('lets a reporter search by name but never by email fragment', function () {
     app(User::class)->create(['name' => 'Zebra Zoe', 'email' => 'zoe@example.com', 'role' => 'reporter']);
 

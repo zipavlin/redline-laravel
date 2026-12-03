@@ -293,6 +293,13 @@ class User extends Model
             // Users default to name-ascending; the `id` tiebreaker makes it a total
             // order for stable pagination.
             defaultSort: ['name' => 'asc', 'id' => 'asc'],
+            // A pending account cannot act, so it belongs only in the approval queue:
+            // the manager's own list, which is also how an admin finds it to approve.
+            baseQuery: function (Builder $query, ResourceQuery $rq): void {
+                if (! Abilities::allows($rq->user(), 'user', 'manage')) {
+                    $query->where('status', '!=', 'pending');
+                }
+            },
         );
     }
 }
